@@ -1,250 +1,589 @@
+
 /**
- * main.js — Medical Diagnose Frontend
- * Handles: chip selection, drag-and-drop upload, loading overlay
+ * MEDICAL DIAGNOSE — FRONTEND CONTROLLER
+ *
+ * Handles:
+ * 1. Symptom chip selection
+ * 2. Symptom textarea synchronization
+ * 3. Image upload and preview
+ * 4. Drag-and-drop functionality
+ * 5. File validation
+ * 6. Loading overlay and pipeline animation
+ * 7. Results bar animations
+ * 8. Textarea auto-resizing
  */
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener("DOMContentLoaded", () => {
+  "use strict";
 
-  // ── Element refs ─────────────────────────────────────────
-  const textarea      = document.getElementById('symptoms');
-  const chipsGrid     = document.getElementById('chipsGrid');
-  const dropZone      = document.getElementById('dropZone');
-  const imageInput    = document.getElementById('imageInput');
-  const dropIdle      = document.getElementById('dropIdle');
-  const dropPreview   = document.getElementById('dropPreview');
-  const previewImg    = document.getElementById('previewImg');
-  const previewName   = document.getElementById('previewName');
-  const removeBtn     = document.getElementById('removeBtn');
-  const form          = document.getElementById('diagnoseForm');
-  const submitBtn     = document.getElementById('submitBtn');
-  const loadingOverlay= document.getElementById('loadingOverlay');
+  // =========================================================
+  // 01. ELEMENT REFERENCES
+  // =========================================================
 
-  // ── Chip click → append to textarea ──────────────────────
+  const textarea = document.getElementById("symptoms");
+  const chipsGrid = document.getElementById("chipsGrid");
+
+  const dropZone = document.getElementById("dropZone");
+  const imageInput = document.getElementById("imageInput");
+
+  const dropIdle = document.getElementById("dropIdle");
+  const dropPreview = document.getElementById("dropPreview");
+  const previewImg = document.getElementById("previewImg");
+  const previewName = document.getElementById("previewName");
+  const removeBtn = document.getElementById("removeBtn");
+
+  const form = document.getElementById("diagnoseForm");
+  const submitBtn = document.getElementById("submitBtn");
+  const loadingOverlay = document.getElementById("loadingOverlay");
+
+  const MAX_FILE_SIZE = 16 * 1024 * 1024;
+
+  const ALLOWED_MIME_TYPES = [
+    "image/jpeg",
+    "image/png",
+    "image/bmp",
+    "image/webp"
+  ];
+
+  const ALLOWED_EXTENSIONS = [
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".bmp",
+    ".webp"
+  ];
+
+  // =========================================================
+  // 02. UTILITY FUNCTIONS
+  // =========================================================
+
+  function escapeRegex(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) {
+      return bytes + " B";
+    }
+
+    if (bytes < 1024 * 1024) {
+      return (bytes / 1024).toFixed(1) + " KB";
+    }
+
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  function getFileExtension(filename) {
+    const index = filename.lastIndexOf(".");
+
+    return index >= 0
+      ? filename.substring(index).toLowerCase()
+      : "";
+  }
+
+  function isAllowedFile(file) {
+    const extension = getFileExtension(file.name);
+
+    const validMime = ALLOWED_MIME_TYPES.includes(file.type);
+    const validExtension = ALLOWED_EXTENSIONS.includes(extension);
+
+    // Some mobile browsers may provide an empty MIME type.
+    return validExtension && (
+      validMime || file.type === ""
+    );
+  }
+
+  // =========================================================
+  // 03. FILE ERROR DISPLAY
+  // =========================================================
+
+  function showFileError(message) {
+    document.querySelectorAll(".file-error").forEach((item) => {
+      item.remove();
+    });
+
+    const error = document.createElement("div");
+
+    error.className = "alert-error file-error";
+    error.style.marginTop = "10px";
+
+    const icon = document.createElement("span");
+    icon.textContent = "⚠";
+
+    const text = document.createElement("span");
+    text.textContent = message;
+
+    error.append(icon, text);
+
+    if (dropZone) {
+      dropZone.after(error);
+    }
+  }
+
+  function clearFileError() {
+    document.querySelectorAll(".file-error").forEach((item) => {
+      item.remove();
+    });
+  }
+
+  // =========================================================
+  // 04. SYMPTOM CHIP MANAGEMENT
+  // =========================================================
+
+  function addSymptomToTextarea(symptom) {
+    if (!textarea || !symptom) {
+      return;
+    }
+
+    const normalized = symptom.trim().toLowerCase();
+    const current = textarea.value.trim();
+
+    if (!current) {
+      textarea.value = normalized;
+      return;
+    }
+
+    // Avoid adding an already-entered symptom.
+    const pattern = new RegExp(
+      "(^|[,;\\n])\\s*" +
+      escapeRegex(normalized) +
+      "\\s*(?=$|[,;\\n])",
+      "i"
+    );
+
+    if (pattern.test(current)) {
+      return;
+    }
+
+    const separator = /[,;.\n]$/.test(current)
+      ? " "
+      : ", ";
+
+    textarea.value = current + separator + normalized;
+  }
+
+  function removeSymptomFromTextarea(symptom) {
+    if (!textarea || !symptom) {
+      return;
+    }
+
+    const pattern = new RegExp(
+      "\\b" + escapeRegex(symptom) + "\\b",
+      "gi"
+    );
+
+    textarea.value = textarea.value
+      .replace(pattern, "")
+      .replace(/\s*[,;]\s*[,;]\s*/g, ", ")
+      .replace(/^[\s,;]+/, "")
+      .replace(/[\s,;]+$/, "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+
+  function synchronizeChips() {
+    if (!textarea || !chipsGrid) {
+      return;
+    }
+
+    const value = textarea.value.toLowerCase();
+
+    chipsGrid.querySelectorAll(".chip").forEach((chip) => {
+      const symptom = (chip.dataset.symptom || "").toLowerCase();
+
+      if (!symptom) {
+        return;
+      }
+
+      const pattern = new RegExp(
+        "\\b" + escapeRegex(symptom) + "\\b",
+        "i"
+      );
+
+      chip.classList.toggle("active", pattern.test(value));
+    });
+  }
+
   if (chipsGrid && textarea) {
-    chipsGrid.addEventListener('click', (e) => {
-      const chip = e.target.closest('.chip');
-      if (!chip) return;
+    chipsGrid.addEventListener("click", (event) => {
+      const chip = event.target.closest(".chip");
+
+      if (!chip || !chipsGrid.contains(chip)) {
+        return;
+      }
 
       const symptom = chip.dataset.symptom;
-      chip.classList.toggle('active');
 
-      const current = textarea.value.trim();
-      if (chip.classList.contains('active')) {
-        // Add symptom
-        textarea.value = current
-          ? current.endsWith(',') || current.endsWith('.')
-            ? current + ' ' + symptom.toLowerCase()
-            : current + ', ' + symptom.toLowerCase()
-          : symptom.toLowerCase();
-      } else {
-        // Remove symptom — strip it from textarea
-        const pattern = new RegExp(
-          '(,\\s*)?\\b' + escapeRegex(symptom.toLowerCase()) + '\\b(,\\s*)?',
-          'gi'
-        );
-        textarea.value = textarea.value
-          .replace(pattern, (match, before, after) => {
-            if (before && after) return ', ';
-            return '';
-          })
-          .replace(/^,\s*/, '')
-          .replace(/,\s*$/, '')
-          .trim();
+      if (!symptom) {
+        return;
       }
-      textarea.dispatchEvent(new Event('input'));
+
+      const wasActive = chip.classList.contains("active");
+
+      if (wasActive) {
+        chip.classList.remove("active");
+        removeSymptomFromTextarea(symptom.toLowerCase());
+      } else {
+        chip.classList.add("active");
+        addSymptomToTextarea(symptom);
+      }
+
+      textarea.dispatchEvent(
+        new Event("input", { bubbles: true })
+      );
     });
+
+    textarea.addEventListener("input", synchronizeChips);
   }
 
-  function escapeRegex(s) {
-    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // =========================================================
+  // 05. TEXTAREA AUTO-RESIZE
+  // =========================================================
+
+  function resizeTextarea() {
+    if (!textarea) {
+      return;
+    }
+
+    textarea.style.height = "auto";
+
+    textarea.style.height =
+      Math.min(textarea.scrollHeight, 300) + "px";
   }
 
-  // Sync chip active state if textarea is manually edited
-  if (textarea && chipsGrid) {
-    textarea.addEventListener('input', () => {
-      const val = textarea.value.toLowerCase();
-      chipsGrid.querySelectorAll('.chip').forEach(chip => {
-        const sym = chip.dataset.symptom.toLowerCase();
-        if (val.includes(sym)) {
-          chip.classList.add('active');
-        } else {
-          chip.classList.remove('active');
-        }
-      });
-    });
+  if (textarea) {
+    textarea.addEventListener("input", resizeTextarea);
+
+    resizeTextarea();
+    synchronizeChips();
   }
 
-  // ── Image upload — drag and drop ─────────────────────────
+  // =========================================================
+  // 06. IMAGE PREVIEW
+  // =========================================================
+
+  let currentPreviewUrl = null;
+
+  function releasePreviewUrl() {
+    if (currentPreviewUrl) {
+      URL.revokeObjectURL(currentPreviewUrl);
+      currentPreviewUrl = null;
+    }
+  }
+
+  function clearImage() {
+    if (imageInput) {
+      imageInput.value = "";
+    }
+
+    releasePreviewUrl();
+
+    if (previewImg) {
+      previewImg.removeAttribute("src");
+    }
+
+    if (previewName) {
+      previewName.textContent = "";
+    }
+
+    if (dropIdle) {
+      dropIdle.style.display = "";
+    }
+
+    if (dropPreview) {
+      dropPreview.style.display = "none";
+    }
+
+    if (dropZone) {
+      dropZone.classList.remove("drag-over");
+      dropZone.style.borderStyle = "dashed";
+      dropZone.style.borderColor = "";
+    }
+
+    clearFileError();
+  }
+
+  function handleFile(file) {
+    if (!file || !imageInput || !dropZone) {
+      return;
+    }
+
+    clearFileError();
+
+    if (!isAllowedFile(file)) {
+      imageInput.value = "";
+      showFileError(
+        "Unsupported file type. Please use JPG, JPEG, PNG, BMP, or WEBP."
+      );
+      return;
+    }
+
+    if (file.size === 0) {
+      imageInput.value = "";
+      showFileError("The selected file is empty.");
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      imageInput.value = "";
+      showFileError("File too large. Maximum allowed size is 16 MB.");
+      return;
+    }
+
+    // Assign the selected or dropped file to the form input.
+    try {
+      const transfer = new DataTransfer();
+
+      transfer.items.add(file);
+      imageInput.files = transfer.files;
+    } catch (error) {
+      // A browser that cannot assign dropped files may still
+      // support normal selection through the file input.
+      if (!imageInput.files || imageInput.files.length === 0) {
+        showFileError(
+          "Your browser could not attach this dropped file. Please use Browse instead."
+        );
+        return;
+      }
+    }
+
+    releasePreviewUrl();
+
+    currentPreviewUrl = URL.createObjectURL(file);
+
+    if (previewImg) {
+      previewImg.src = currentPreviewUrl;
+      previewImg.alt = "Selected medical image preview";
+    }
+
+    if (previewName) {
+      previewName.textContent =
+        file.name + " (" + formatBytes(file.size) + ")";
+    }
+
+    if (dropIdle) {
+      dropIdle.style.display = "none";
+    }
+
+    if (dropPreview) {
+      dropPreview.style.display = "flex";
+    }
+
+    dropZone.style.borderStyle = "solid";
+    dropZone.style.borderColor = "var(--accent)";
+  }
+
+  // =========================================================
+  // 07. IMAGE INPUT EVENTS
+  // =========================================================
+
   if (dropZone && imageInput) {
 
-    // Click on browse text opens file picker
-    const browseTrigger = document.getElementById('dropBrowse');
-    if (browseTrigger) {
-      browseTrigger.addEventListener('click', (e) => {
-        e.stopPropagation();
+    const browseTrigger = document.getElementById("dropBrowse");
+
+    // If Browse is a label associated with the input,
+    // its native label behavior opens the picker.
+    // Avoid calling imageInput.click() a second time.
+    if (browseTrigger &&
+        browseTrigger.tagName !== "LABEL") {
+
+      browseTrigger.addEventListener("click", (event) => {
+        event.stopPropagation();
         imageInput.click();
       });
     }
 
-    // Click anywhere on drop zone opens file picker
-    dropZone.addEventListener('click', (e) => {
-      if (e.target === removeBtn) return;
+    // Open picker when the user clicks the upload area.
+    dropZone.addEventListener("click", (event) => {
+      if (
+        event.target.closest("#removeBtn") ||
+        event.target.closest("#dropBrowse") ||
+        event.target === imageInput
+      ) {
+        return;
+      }
+
       imageInput.click();
     });
 
-    // Drag events
-    dropZone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropZone.classList.add('dragover');
-    });
-    dropZone.addEventListener('dragleave', () => {
-      dropZone.classList.remove('dragover');
-    });
-    dropZone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropZone.classList.remove('dragover');
-      const file = e.dataTransfer.files[0];
-      if (file) handleFile(file);
+    // Handle normal file selection.
+    imageInput.addEventListener("change", () => {
+      const file = imageInput.files &&
+        imageInput.files[0];
+
+      if (file) {
+        handleFile(file);
+      }
     });
 
-    // File input change
-    imageInput.addEventListener('change', () => {
-      if (imageInput.files[0]) handleFile(imageInput.files[0]);
+    // Drag over.
+    dropZone.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      dropZone.classList.add("drag-over");
     });
 
-    // Remove button
+    // Drag leave.
+    dropZone.addEventListener("dragleave", (event) => {
+      if (!dropZone.contains(event.relatedTarget)) {
+        dropZone.classList.remove("drag-over");
+      }
+    });
+
+    // Drop.
+    dropZone.addEventListener("drop", (event) => {
+      event.preventDefault();
+
+      dropZone.classList.remove("drag-over");
+
+      const file =
+        event.dataTransfer &&
+        event.dataTransfer.files &&
+        event.dataTransfer.files[0];
+
+      if (file) {
+        handleFile(file);
+      }
+    });
+
+    // Remove selected image.
     if (removeBtn) {
-      removeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
+      removeBtn.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+
         clearImage();
       });
     }
   }
 
-  function handleFile(file) {
-    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/bmp', 'image/webp'];
-    if (!allowed.includes(file.type)) {
-      showFileError('Unsupported file type. Please use JPG, PNG, BMP, or WEBP.');
-      return;
-    }
-    if (file.size > 16 * 1024 * 1024) {
-      showFileError('File too large. Maximum size is 16 MB.');
-      return;
-    }
+  // =========================================================
+  // 08. FORM SUBMISSION AND LOADING PIPELINE
+  // =========================================================
 
-    // Show preview
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      if (previewImg)  previewImg.src = e.target.result;
-      if (previewName) previewName.textContent = file.name + ' (' + formatBytes(file.size) + ')';
-      if (dropIdle)    dropIdle.style.display = 'none';
-      if (dropPreview) dropPreview.style.display = 'flex';
-      dropZone.style.borderStyle = 'solid';
-      dropZone.style.borderColor = 'var(--accent)';
-    };
-    reader.readAsDataURL(file);
+  if (form) {
+    form.addEventListener("submit", (event) => {
 
-    // Assign to hidden file input via DataTransfer
-    try {
-      const dt = new DataTransfer();
-      dt.items.add(file);
-      imageInput.files = dt.files;
-    } catch (_) {
-      // Some older browsers don't support DataTransfer assignment — file still set via input
-    }
-  }
+      const symptoms = textarea
+        ? textarea.value.trim()
+        : "";
 
-  function clearImage() {
-    imageInput.value = '';
-    if (previewImg)  previewImg.src = '';
-    if (previewName) previewName.textContent = '';
-    if (dropIdle)    dropIdle.style.display = '';
-    if (dropPreview) dropPreview.style.display = 'none';
-    dropZone.style.borderStyle = 'dashed';
-    dropZone.style.borderColor = '';
-  }
+      // Let browser validation handle empty required fields.
+      if (!symptoms) {
+        return;
+      }
 
-  function showFileError(msg) {
-    const existing = document.querySelector('.file-error');
-    if (existing) existing.remove();
-    const el = document.createElement('div');
-    el.className = 'alert-error file-error';
-    el.style.marginTop = '10px';
-    el.innerHTML = '<span>⚠</span> ' + msg;
-    dropZone.after(el);
-    setTimeout(() => el.remove(), 4000);
-  }
+      // Prevent repeated submissions.
+      if (form.dataset.submitting === "true") {
+        event.preventDefault();
+        return;
+      }
 
-  function formatBytes(bytes) {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-  }
+      form.dataset.submitting = "true";
 
-  // ── Loading overlay on form submit ────────────────────────
-  if (form && loadingOverlay) {
-    form.addEventListener('submit', (e) => {
-      const symptoms = textarea ? textarea.value.trim() : '';
-      if (!symptoms) return; // Let browser validation handle
+      // Show loading interface.
+      if (loadingOverlay) {
+        loadingOverlay.classList.add("visible");
+        loadingOverlay.setAttribute("aria-hidden", "false");
+      }
 
-      // Show overlay
-      loadingOverlay.classList.add('visible');
-      if (submitBtn) submitBtn.disabled = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.setAttribute("aria-busy", "true");
+      }
 
-      // Animate pipeline steps
-      const steps = ['ls1','ls2','ls3','ls4','ls5'];
-      let current = 0;
+      // Animate pipeline stages.
+      const stepIds = [
+        "ls1",
+        "ls2",
+        "ls3",
+        "ls4",
+        "ls5"
+      ];
 
-      function advanceStep() {
-        // Mark previous as done
-        if (current > 0) {
-          const prev = document.getElementById(steps[current - 1]);
-          if (prev) {
-            prev.classList.remove('active');
-            prev.classList.add('done');
+      let currentStep = 0;
+
+      function advancePipeline() {
+        if (currentStep > 0) {
+          const previous = document.getElementById(
+            stepIds[currentStep - 1]
+          );
+
+          if (previous) {
+            previous.classList.remove("active");
+            previous.classList.add("done");
           }
         }
-        if (current < steps.length) {
-          const el = document.getElementById(steps[current]);
-          if (el) el.classList.add('active');
-          current++;
-          if (current < steps.length) {
-            setTimeout(advanceStep, 600);
+
+        if (currentStep < stepIds.length) {
+          const current = document.getElementById(
+            stepIds[currentStep]
+          );
+
+          if (current) {
+            current.classList.add("active");
+          }
+
+          currentStep++;
+
+          if (currentStep < stepIds.length) {
+            window.setTimeout(advancePipeline, 700);
           }
         }
       }
 
-      setTimeout(advanceStep, 300);
+      window.setTimeout(advancePipeline, 250);
     });
   }
 
-  // ── Auto-resize textarea ──────────────────────────────────
-  if (textarea) {
-    textarea.addEventListener('input', () => {
-      textarea.style.height = 'auto';
-      textarea.style.height = Math.min(textarea.scrollHeight, 300) + 'px';
-    });
-  }
+  // =========================================================
+  // 09. RESULT BAR ANIMATIONS
+  // =========================================================
 
-  // ── Animate result bars on results page ──────────────────
-  const barFills = document.querySelectorAll('.diag-bar-fill[data-width]');
-  if (barFills.length > 0) {
-    barFills.forEach((bar, i) => {
-      bar.style.width = '0%';
-      setTimeout(() => {
-        bar.style.width = bar.dataset.width + '%';
-      }, 200 + i * 150);
-    });
-  }
+  const barFills = document.querySelectorAll(
+    ".diag-bar-fill[data-width]"
+  );
 
-  // Animate primary bar
-  const primaryFill = document.querySelector('.primary-bar-fill');
+  barFills.forEach((bar, index) => {
+    const rawWidth = Number(bar.dataset.width);
+
+    const targetWidth = Number.isFinite(rawWidth)
+      ? Math.min(100, Math.max(0, rawWidth))
+      : 0;
+
+    bar.style.width = "0%";
+
+    window.setTimeout(() => {
+      bar.style.width = targetWidth + "%";
+    }, 200 + index * 150);
+  });
+
+  // Primary result bar.
+  const primaryFill = document.querySelector(
+    ".primary-bar-fill"
+  );
+
   if (primaryFill) {
-    const target = primaryFill.style.width;
-    primaryFill.style.width = '0%';
-    setTimeout(() => {
-      primaryFill.style.width = target;
+    const rawWidth = parseFloat(
+      primaryFill.style.width
+    );
+
+    const targetWidth = Number.isFinite(rawWidth)
+      ? Math.min(100, Math.max(0, rawWidth))
+      : 0;
+
+    primaryFill.style.width = "0%";
+
+    window.setTimeout(() => {
+      primaryFill.style.width = targetWidth + "%";
     }, 150);
   }
+
+  // =========================================================
+  // 10. CLEANUP
+  // =========================================================
+
+  window.addEventListener("beforeunload", () => {
+    releasePreviewUrl();
+  });
 
 });
