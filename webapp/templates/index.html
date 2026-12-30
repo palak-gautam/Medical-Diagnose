@@ -2,26 +2,30 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="Medical Diagnose — an experimental multimodal AI research demonstration using symptom text and medical image processing.">
 
-  <meta name="theme-color" content="#07111f" />
-  <meta name="description" content="Medical Diagnose — a multimodal AI research prototype combining NLP and medical image analysis." />
-
-  <title>Medical Diagnose | Multimodal AI Research</title>
+  <title>Medical Diagnose | Multimodal AI</title>
 
   <link
     rel="stylesheet"
     href="{{ url_for('static', filename='style.css') }}"
-  />
+  >
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
   <link
     href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet"
-  />
+  >
+
+  <script
+    src="{{ url_for('static', filename='js/main.js') }}"
+    defer
+  ></script>
 </head>
 
 <body>
@@ -33,11 +37,15 @@
   <header class="site-header">
     <div class="header-inner">
 
-      <a href="/" class="logo" aria-label="MedAI Diagnose home">
+      <a href="{{ url_for('dashboard') }}" class="logo"
+         aria-label="Medical Diagnose home">
+
         <span class="logo-icon" aria-hidden="true">⚕</span>
+
         <span class="logo-text">
           MedAI <span class="logo-accent">Diagnose</span>
         </span>
+
       </a>
 
       <nav class="header-nav" aria-label="Main navigation">
@@ -54,27 +62,28 @@
 
   <section class="hero">
 
-    <div class="hero-glow"></div>
+    <div class="hero-glow" aria-hidden="true"></div>
 
     <div class="hero-inner">
 
       <div class="hero-tag">
         MULTIMODAL MEDICAL AI
         <span aria-hidden="true">·</span>
-        297 DISEASE CLASSES
+        297 OUTPUT CLASSES
         <span aria-hidden="true">·</span>
         RESEARCH PROTOTYPE
       </div>
+
+
+      <!-- ORBITAL VISUAL -->
 
       <div class="orbital-stage" aria-hidden="true">
 
         <div class="orbital-glow"></div>
 
         <div class="orbital-sphere">
-
           <div class="sphere-core"></div>
           <div class="sphere-highlight"></div>
-
         </div>
 
         <div class="orbit orbit-one"></div>
@@ -89,6 +98,8 @@
       </div>
 
 
+      <!-- HERO CONTENT -->
+
       <div class="hero-copy">
 
         <div class="hero-eyebrow">
@@ -97,30 +108,52 @@
 
         <h1 class="hero-title">
           Understand the signals.
-          <br />
+          <br>
           <span class="hero-accent">
             Explore the evidence.
           </span>
         </h1>
 
         <p class="hero-sub">
-          An experimental multimodal AI platform combining
-          symptom-text processing and medical image analysis
-          through Patient-Evidence-Prior Attention (PEPA) fusion.
+          An experimental multimodal AI research platform
+          combining symptom-text processing and medical image
+          analysis through Patient-Evidence-Prior Attention
+          (PEPA) fusion.
         </p>
+
+
+        <!-- MODEL METRICS -->
 
         <div class="hero-stats">
 
           <div class="hstat">
-            <span class="hstat-val">{{ top1_accuracy }}%</span>
-            <span class="hstat-lbl">Top-1 Model Accuracy</span>
+            <span class="hstat-val">
+              {% if top1_accuracy is defined and top1_accuracy not in [none, ''] %}
+                {{ top1_accuracy }}{% if top1_accuracy is number %}%{% endif %}
+              {% else %}
+                —
+              {% endif %}
+            </span>
+
+            <span class="hstat-lbl">
+              Top-1 Model Accuracy
+            </span>
           </div>
 
           <div class="hstat-sep"></div>
 
           <div class="hstat">
-            <span class="hstat-val">{{ top3_accuracy }}%</span>
-            <span class="hstat-lbl">Top-3 Model Accuracy</span>
+            <span class="hstat-val">
+              {% if top3_accuracy is defined and top3_accuracy not in [none, ''] %}
+                {{ top3_accuracy }}{% if top3_accuracy is number %}%{% endif %}
+              {% else %}
+                —
+              {% endif %}
+            </span>
+
+            <span class="hstat-lbl">
+              Top-3 Model Accuracy
+            </span>
           </div>
 
           <div class="hstat-sep"></div>
@@ -133,7 +166,8 @@
         </div>
 
         <p class="metrics-note">
-          Model evaluation metrics, not individual patient
+          Evaluation metrics describe model performance on an
+          evaluation dataset. They are not individual patient
           diagnostic probabilities.
         </p>
 
@@ -164,32 +198,79 @@
         </h2>
 
         <p class="section-description">
-          Provide symptom information and, optionally,
-          a medical image for multimodal model processing.
+          Enter symptom information and optionally provide
+          a medical image for experimental model processing.
         </p>
 
       </div>
 
 
-      <!-- ERROR MESSAGE -->
+      <!-- =================================================
+           MODEL STATUS
+      ================================================== -->
 
-      {% if error %}
-      <div class="alert-error" role="alert">
-        <span aria-hidden="true">⚠</span>
-        {{ error }}
-      </div>
+      {% if model_ready is defined and model_ready %}
+
+        <div class="model-status model-status-ready" role="status">
+          <span class="orbital-indicator"></span>
+          Model artifacts loaded
+        </div>
+
+      {% else %}
+
+        <div class="alert-error" role="status">
+          <span aria-hidden="true">⚠</span>
+
+          Model artifacts are not currently ready.
+          Check the required files in the artifacts directory
+          before attempting an analysis.
+        </div>
+
       {% endif %}
 
 
       <!-- =================================================
-           DIAGNOSIS FORM
+           ERROR MESSAGE
+      ================================================== -->
+
+      {% if error %}
+
+        <div class="alert-error" role="alert">
+          <span aria-hidden="true">⚠</span>
+          {{ error }}
+        </div>
+
+      {% endif %}
+
+
+      <!-- =================================================
+           ARTIFACT WARNING
+      ================================================== -->
+
+      {% if artifact_errors %}
+
+        <div class="alert-error" role="status">
+          <strong>Artifact loading information:</strong>
+
+          <p>
+            One or more model resources could not be loaded.
+            Review the server-side application logs for details.
+          </p>
+        </div>
+
+      {% endif %}
+
+
+      <!-- =================================================
+           ANALYSIS FORM
       ================================================== -->
 
       <form
         id="diagnoseForm"
-        action="/predict"
+        action="{{ url_for('predict') }}"
         method="POST"
         enctype="multipart/form-data"
+        autocomplete="off"
       >
 
 
@@ -207,7 +288,7 @@
               </div>
 
               <div class="card-hint">
-                Describe the symptoms in your own words.
+                Describe the symptoms using your own words.
               </div>
             </div>
 
@@ -225,15 +306,18 @@
             placeholder="Example: I have experienced fever and dry cough for five days, along with fatigue..."
             rows="5"
             required
+            maxlength="5000"
             aria-describedby="symptoms-help"
           ></textarea>
 
           <div class="field-footer" id="symptoms-help">
             <span>
-              Use clear descriptions of the available information.
+              Enter the available symptom information clearly.
             </span>
           </div>
 
+
+          <!-- QUICK ADD SYMPTOMS -->
 
           <div class="chips-label">
             QUICK-ADD SYMPTOMS
@@ -243,13 +327,14 @@
 
             {% for symptom in symptom_list %}
 
-            <button
-              type="button"
-              class="chip"
-              data-symptom="{{ symptom }}"
-            >
-              {{ symptom }}
-            </button>
+              <button
+                type="button"
+                class="chip"
+                data-symptom="{{ symptom }}"
+                aria-label="Add {{ symptom }}"
+              >
+                {{ symptom }}
+              </button>
 
             {% endfor %}
 
@@ -274,7 +359,7 @@
               </div>
 
               <div class="card-hint">
-                Provide an image for the CNN processing branch.
+                Supply an image for the CNN processing branch.
               </div>
 
             </div>
@@ -295,7 +380,8 @@
               name="medical_image"
               accept=".jpg,.jpeg,.png,.bmp,.webp"
               class="file-input-hidden"
-            />
+              aria-label="Choose a medical image"
+            >
 
 
             <!-- EMPTY UPLOAD STATE -->
@@ -312,9 +398,11 @@
 
               <div class="drop-sub">
                 Drag and drop or
-                <span class="drop-browse" id="dropBrowse">
+
+                <label class="drop-browse" id="dropBrowse"
+                       for="imageInput">
                   browse files
-                </span>
+                </label>
               </div>
 
               <div class="drop-formats">
@@ -337,9 +425,9 @@
               <img
                 id="previewImg"
                 src=""
-                alt="Selected medical image preview"
+                alt="Preview of selected medical image"
                 class="preview-image"
-              />
+              >
 
               <div class="preview-meta">
 
@@ -363,6 +451,8 @@
           </div>
 
 
+          <!-- IMAGE PROCESSING INFORMATION -->
+
           <div class="pepa-note">
 
             <span class="pepa-note-icon" aria-hidden="true">
@@ -370,11 +460,13 @@
             </span>
 
             <p>
-              <strong>Multimodal processing:</strong>
-              Without an image, the NLP branch processes the
-              symptom description. With an image, the system
-              can use the CNN and NLP branches together through
-              the PEPA fusion architecture.
+              <strong>Image processing:</strong>
+              Image upload is optional. When an image is supplied,
+              it is processed by the CNN branch alongside the
+              symptom-text branch. When no image is supplied,
+              the current backend uses its configured zero-image
+              fallback. This is not equivalent to a separately
+              trained NLP-only model.
             </p>
 
           </div>
@@ -382,12 +474,15 @@
         </section>
 
 
-        <!-- SUBMIT -->
+        <!-- =================================================
+             SUBMIT
+        ================================================== -->
 
         <button
           type="submit"
           class="submit-btn"
           id="submitBtn"
+          {% if model_ready is defined and not model_ready %}disabled{% endif %}
         >
 
           <span>Run Model Analysis</span>
@@ -400,8 +495,9 @@
 
 
         <p class="form-footnote">
-          This research prototype is not a substitute for
-          professional medical assessment.
+          Experimental research demonstration only.
+          This system does not provide a medical diagnosis,
+          treatment recommendation or emergency assessment.
         </p>
 
       </form>
@@ -416,6 +512,7 @@
         id="loadingOverlay"
         aria-live="polite"
         aria-label="Model processing"
+        aria-hidden="true"
       >
 
         <div class="loading-card">
@@ -436,11 +533,11 @@
             </div>
 
             <div class="lpipe-step" id="ls2">
-              ② NLP encoder (Dense 512→128)
+              ② NLP feature extraction
             </div>
 
             <div class="lpipe-step" id="ls3">
-              ③ CNN encoder (EfficientNetB0)
+              ③ CNN image processing
             </div>
 
             <div class="lpipe-step" id="ls4">
@@ -448,10 +545,15 @@
             </div>
 
             <div class="lpipe-step" id="ls5">
-              ⑤ Classifier → Top-3 outputs
+              ⑤ Classification and Top-3 outputs
             </div>
 
           </div>
+
+          <p class="metrics-note">
+            Processing stages are illustrative and do not
+            represent a real-time clinical assessment.
+          </p>
 
         </div>
 
@@ -460,9 +562,9 @@
     </div>
 
 
-    <!-- =================================================
+    <!-- =====================================================
          SIDEBAR
-    ================================================== -->
+    ====================================================== -->
 
     <aside class="sidebar">
 
@@ -476,7 +578,8 @@
         </div>
 
         <p class="sidebar-intro">
-          An overview of the multimodal processing pipeline.
+          Overview of the experimental multimodal processing
+          architecture.
         </p>
 
 
@@ -494,7 +597,7 @@
               </div>
 
               <div class="pv-desc">
-                TF-IDF(500) → Dense → f_txt ∈ R¹²⁸
+                TF-IDF (500) → Dense → 128-dimensional features
               </div>
 
             </div>
@@ -513,7 +616,7 @@
               </div>
 
               <div class="pv-desc">
-                EfficientNetB0 → f_img ∈ R¹²⁸
+                EfficientNet-B0 → 128-dimensional features
               </div>
 
             </div>
@@ -532,7 +635,7 @@
               </div>
 
               <div class="pv-desc">
-                α = σ(W·[f_img; f_txt])
+                Learned attention-based feature fusion
               </div>
 
             </div>
@@ -551,7 +654,7 @@
               </div>
 
               <div class="pv-desc">
-                Dense(256→128→297) → Top-3 outputs
+                297 disease classes → Top-3 model outputs
               </div>
 
             </div>
@@ -578,7 +681,7 @@
           </span>
 
           <span class="research-value">
-            Text + Image
+            Symptom text + optional image
           </span>
 
         </div>
@@ -602,7 +705,19 @@
           </span>
 
           <span class="research-value">
-            EfficientNetB0
+            EfficientNet-B0
+          </span>
+
+        </div>
+
+        <div class="research-item">
+
+          <span class="research-label">
+            TEXT REPRESENTATION
+          </span>
+
+          <span class="research-value">
+            TF-IDF
           </span>
 
         </div>
@@ -631,11 +746,14 @@
         </div>
 
         <p class="disclaimer-text">
-          This system is an educational and research prototype.
-          Its predictions are experimental model outputs and
-          must not be used for self-diagnosis, treatment decisions
-          or emergencies. It does not replace a qualified
-          healthcare professional.
+          Medical Diagnose is an educational and research
+          demonstration. Its outputs are experimental model
+          predictions and are not clinically validated diagnoses.
+          Model scores are not calibrated individual probabilities.
+          Do not use this application for self-diagnosis,
+          treatment decisions or emergency assessment.
+          Consult a qualified healthcare professional for
+          medical concerns.
         </p>
 
       </section>
@@ -670,10 +788,18 @@
 
 
   <!-- =====================================================
-       JAVASCRIPT
+       FOOTER
   ====================================================== -->
 
-  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <footer class="site-footer">
+    <p>
+      Medical Diagnose · Experimental Multimodal AI Research
+    </p>
+    <p>
+      Not intended for clinical use.
+    </p>
+  </footer>
+
 
 </body>
 </html>
