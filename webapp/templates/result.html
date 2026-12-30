@@ -1,255 +1,768 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Medical Diagnose — Results</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07111f">
+
+  <meta
+    name="description"
+    content="Medical Diagnose — experimental multimodal AI model results."
+  >
+
+  <title>Medical Diagnose | Analysis Results</title>
+
+  <link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}"
+  >
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  >
+
+  <script
+    src="{{ url_for('static', filename='js/main.js') }}"
+    defer
+  ></script>
 </head>
+
 <body>
 
+  <!-- =====================================================
+       HEADER
+  ====================================================== -->
+
   <header class="site-header">
+
     <div class="header-inner">
-      <div class="logo">
-        <span class="logo-icon">⚕</span>
-        <span class="logo-text">MedAI <span class="logo-accent">Diagnose</span></span>
-      </div>
-      <div class="header-nav">
-        <a href="/" class="back-link">← New Diagnosis</a>
-      </div>
+
+      <a href="{{ url_for('dashboard') }}"
+         class="logo"
+         aria-label="Medical Diagnose home">
+
+        <span class="logo-icon" aria-hidden="true">⚕</span>
+
+        <span class="logo-text">
+          MedAI <span class="logo-accent">Diagnose</span>
+        </span>
+
+      </a>
+
+      <nav class="header-nav" aria-label="Page navigation">
+
+        <a href="{{ url_for('dashboard') }}" class="back-link">
+          ← New Analysis
+        </a>
+
+      </nav>
+
     </div>
+
   </header>
+
+
+  <!-- =====================================================
+       RESULTS PAGE
+  ====================================================== -->
 
   <main class="results-page">
 
-    <!-- ── Emergency Alert ─────────────────────────────────── -->
+
+    <!-- =================================================
+         EMERGENCY KEYWORD WARNING
+    ================================================== -->
+
     {% if emergency %}
-    <div class="emergency-banner">
+
+    <section class="emergency-banner" role="alert">
+
       <div class="emergency-inner">
-        <span class="emergency-icon">🚨</span>
+
+        <span class="emergency-icon" aria-hidden="true">
+          🚨
+        </span>
+
         <div>
-          <div class="emergency-title">Seek Emergency Care Immediately</div>
-          <div class="emergency-text">
-            Your symptoms may indicate a serious or life-threatening condition.
-            Call emergency services or go to the nearest hospital immediately.
+
+          <div class="emergency-title">
+            Potential Emergency Warning
           </div>
+
+          <div class="emergency-text">
+            The entered text triggered the application's
+            basic emergency-keyword screening.
+
+            If you are experiencing severe, sudden or
+            life-threatening symptoms, seek emergency medical
+            assistance immediately. Do not rely on this
+            application to determine whether an emergency
+            is present.
+          </div>
+
         </div>
+
       </div>
-    </div>
+
+    </section>
+
     {% endif %}
 
+
+    <!-- =================================================
+         RESULTS LAYOUT
+    ================================================== -->
+
     <div class="results-layout">
+
       <div class="results-main">
 
-        <!-- ── Top Diagnosis ───────────────────────────────── -->
-        <div class="result-card result-card--primary">
+
+        <!-- =================================================
+             PRIMARY MODEL OUTPUT
+        ================================================== -->
+
+        <section class="result-card result-card--primary">
+
           <div class="result-card-header">
-            <div class="result-rank">Primary Diagnosis</div>
-            <div class="confidence-badge confidence-badge--{{ confidence_level | lower }}">
-              {{ confidence_level }} Confidence
-            </div>
-          </div>
-          <div class="primary-disease">{{ top3[0][0] }}</div>
-          <div class="primary-bar-wrap">
-            <div class="primary-bar">
-              <div class="primary-bar-fill" style="width: {{ (top3[0][1] | float) | round(2) }}%"></div>
-            </div>
-            <span class="primary-pct">{{ top3[0][1] }}%</span>
-          </div>
 
-          <!-- Modality badge -->
-          <div class="modality-row">
-            {% if image_used %}
-            <span class="modality-tag modality-tag--multi">
-              🧬 Multimodal — CNN + NLP + PEPA
-            </span>
-            {% else %}
-            <span class="modality-tag modality-tag--text">
-              📝 Text-only — NLP + PEPA
-            </span>
+            <div class="result-rank">
+              Highest-Ranked Model Output
+            </div>
+
+            {% if confidence_level %}
+
+            <div class="confidence-badge">
+              {{ confidence_level }}
+            </div>
+
             {% endif %}
-            <span class="dataset-info">Trained on {{ num_diseases }} disease classes</span>
-          </div>
-        </div>
 
-        <!-- ── Top-3 Table ─────────────────────────────────── -->
-        <div class="result-card">
-          <div class="card-section-title">Top 3 Differential Diagnoses</div>
+          </div>
+
+
+          {% if top3 %}
+
+          <div class="primary-disease">
+            {{ top3[0][0] }}
+          </div>
+
+
+          <div class="primary-bar-wrap">
+
+            <div class="primary-bar">
+
+              <div
+                class="primary-bar-fill"
+                style="width: {{ [[(top3[0][1] | float), 0] | max, 100] | min }}%"
+              ></div>
+
+            </div>
+
+            <span class="primary-pct">
+              {{ "%.2f"|format(top3[0][1] | float) }}%
+            </span>
+
+          </div>
+
+
+          <!-- PROCESSING MODE -->
+
+          <div class="modality-row">
+
+            {% if image_used %}
+
+            <span class="modality-tag modality-tag--multi">
+              🧬 Image + Symptom Processing
+            </span>
+
+            {% else %}
+
+            <span class="modality-tag modality-tag--text">
+              📝 Symptom Input + Zero-Image Fallback
+            </span>
+
+            {% endif %}
+
+            <span class="dataset-info">
+              {{ num_diseases }} output classes
+            </span>
+
+          </div>
+
+          {% else %}
+
+          <div class="no-match-note">
+            No model outputs are available for this request.
+            Please return to the dashboard and try again.
+          </div>
+
+          {% endif %}
+
+        </section>
+
+
+        <!-- =================================================
+             TOP THREE MODEL OUTPUTS
+        ================================================== -->
+
+        {% if top3 %}
+
+        <section class="result-card">
+
+          <div class="card-section-title">
+            Top-3 Model-Ranked Outputs
+          </div>
+
+          <p class="sidebar-intro">
+            These are the three highest-scoring classes
+            returned by the experimental classification model.
+          </p>
+
+
           <div class="diagnosis-list">
+
             {% for disease, confidence in top3 %}
-            <div class="diag-row {% if loop.index == 1 %}diag-row--top{% endif %}">
-              <div class="diag-rank">#{{ loop.index }}</div>
+
+            <div class="diag-row
+              {% if loop.index == 1 %}diag-row--top{% endif %}">
+
+              <div class="diag-rank">
+                #{{ loop.index }}
+              </div>
+
+
               <div class="diag-info">
-                <div class="diag-name">{{ disease }}</div>
-                <div class="diag-bar-wrap">
-                  <div class="diag-bar">
-                    <div class="diag-bar-fill {% if loop.index == 1 %}diag-bar-fill--top{% endif %}"
-                         style="width: {{ (confidence | float) | round(2) }}%"
-                         data-width="{{ (confidence | float) | round(2) }}"></div>
-                  </div>
-                  <span class="diag-pct">{{ confidence }}%</span>
+
+                <div class="diag-name">
+                  {{ disease }}
                 </div>
+
+
+                <div class="diag-bar-wrap">
+
+                  <div class="diag-bar">
+
+                    <div
+                      class="diag-bar-fill
+                        {% if loop.index == 1 %}diag-bar-fill--top{% endif %}"
+                      style="width: 0%"
+                      data-width="{{ [[(confidence | float), 0] | max, 100] | min }}"
+                    ></div>
+
+                  </div>
+
+                  <span class="diag-pct">
+                    {{ "%.2f"|format(confidence | float) }}%
+                  </span>
+
+                </div>
+
               </div>
+
             </div>
+
             {% endfor %}
-          </div>
-        </div>
 
-        <!-- ── Specialist Recommendation ─────────────────── -->
-        <div class="result-card result-card--specialist">
-          <div class="card-section-title">Recommended Specialist</div>
+          </div>
+
+
+          <div class="metrics-note">
+            These values are model output scores from the
+            classification process. They are not calibrated
+            probabilities of having a disease and must not
+            be interpreted as clinical certainty.
+          </div>
+
+        </section>
+
+        {% endif %}
+
+
+        <!-- =================================================
+             SPECIALIST CATEGORY
+        ================================================== -->
+
+        {% if specialist %}
+
+        <section class="result-card result-card--specialist">
+
+          <div class="card-section-title">
+            Suggested Specialist Category
+          </div>
+
           <div class="specialist-row">
-            <div class="specialist-icon">👨‍⚕️</div>
-            <div class="specialist-info">
-              <div class="specialist-name">{{ specialist }}</div>
-              <div class="specialist-note">
-                Based on the primary diagnosis of <strong>{{ top3[0][0] }}</strong>
-              </div>
-            </div>
-          </div>
-        </div>
 
-        <!-- ── Input Summary ──────────────────────────────── -->
-        <div class="result-card">
-          <div class="card-section-title">Your Input Summary</div>
-          <div class="input-summary">
-            <div class="summary-label">Symptoms described:</div>
-            <div class="summary-text">{{ user_input }}</div>
+            <div class="specialist-icon" aria-hidden="true">
+              👨‍⚕️
+            </div>
+
+            <div class="specialist-info">
+
+              <div class="specialist-name">
+                {{ specialist }}
+              </div>
+
+              <div class="specialist-note">
+
+                This is an experimental category mapping
+                associated with the highest-ranked model output.
+
+                It is not a medical referral or a substitute
+                for professional assessment.
+
+              </div>
+
+            </div>
+
           </div>
+
+        </section>
+
+        {% endif %}
+
+
+        <!-- =================================================
+             INPUT SUMMARY
+        ================================================== -->
+
+        <section class="result-card">
+
+          <div class="card-section-title">
+            Input Summary
+          </div>
+
+
+          <div class="input-summary">
+
+            <div class="summary-label">
+              Submitted symptom description
+            </div>
+
+            <div class="summary-text">
+              {{ user_input if user_input else "No symptom description available." }}
+            </div>
+
+          </div>
+
+
+          <!-- DETECTED SYMPTOMS -->
 
           {% if detected_symptoms %}
+
           <div class="detected-symptoms">
-            <div class="summary-label">Matched symptom terms ({{ detected_symptoms | length }}):</div>
-            <div class="detected-chips">
-              {% for sym in detected_symptoms %}
-              <span class="detected-chip">{{ sym }}</span>
-              {% endfor %}
+
+            <div class="summary-label">
+              Matched symptom terms
+              ({{ detected_symptoms | length }})
             </div>
+
+            <div class="detected-chips">
+
+              {% for sym in detected_symptoms %}
+
+              <span class="detected-chip">
+                {{ sym }}
+              </span>
+
+              {% endfor %}
+
+            </div>
+
           </div>
+
           {% else %}
+
           <div class="no-match-note">
-            No symptom terms matched our database directly.
-            Prediction is based on full TF-IDF text analysis.
+
+            No symptom terms were matched directly by
+            the application's symptom-term matching process.
+
+            The model still processed the submitted text
+            through its configured TF-IDF representation.
+
           </div>
+
           {% endif %}
+
+
+          <!-- IMAGE INFORMATION -->
 
           {% if image_used %}
-          <div class="image-info">
-            <span class="image-info-icon">🩻</span>
-            Image uploaded: <strong>{{ image_name }}</strong>
-            — CNN features fused via PEPA gate
-          </div>
-          {% endif %}
-        </div>
 
-        <!-- ── Action Buttons ─────────────────────────────── -->
+          <div class="image-info">
+
+            <span class="image-info-icon" aria-hidden="true">
+              🩻
+            </span>
+
+            <span>
+              Image supplied:
+
+              <strong>
+                {{ image_name if image_name else "Uploaded image" }}
+              </strong>
+
+            </span>
+
+          </div>
+
+          {% else %}
+
+          <div class="image-info">
+
+            <span class="image-info-icon" aria-hidden="true">
+              ℹ
+            </span>
+
+            <span>
+              No medical image was supplied.
+              The backend used its zero-image fallback.
+            </span>
+
+          </div>
+
+          {% endif %}
+
+        </section>
+
+
+        <!-- =================================================
+             ACTION BUTTONS
+        ================================================== -->
+
         <div class="action-row">
-          <a href="/" class="action-btn action-btn--primary">
-            ← Run New Diagnosis
+
+          <a
+            href="{{ url_for('dashboard') }}"
+            class="action-btn action-btn--primary"
+          >
+            ← Run New Analysis
           </a>
-          <button onclick="window.print()" class="action-btn action-btn--secondary">
+
+
+          <button
+            type="button"
+            onclick="window.print()"
+            class="action-btn action-btn--secondary"
+          >
             🖨 Print Results
           </button>
+
         </div>
 
-        <!-- ── Disclaimer ─────────────────────────────────── -->
-        <div class="result-disclaimer">
-          <strong>⚕ Disclaimer:</strong> This AI diagnosis is for educational and research purposes only.
-          It does not constitute professional medical advice, diagnosis, or treatment.
-          Always consult a qualified healthcare professional for medical decisions.
-        </div>
+
+        <!-- =================================================
+             DISCLAIMER
+        ================================================== -->
+
+        <section class="result-disclaimer">
+
+          <strong>⚕ Important Medical Disclaimer</strong>
+
+          <p>
+            Medical Diagnose is an experimental educational
+            and research demonstration. Its outputs are
+            generated by an AI classification model and have
+            not been established as clinically validated
+            diagnoses.
+
+            Model scores do not represent calibrated
+            individual disease probabilities.
+
+            This application must not be used for self-diagnosis,
+            treatment decisions, medication decisions or
+            emergency assessment.
+
+            Always consult a qualified healthcare professional
+            for medical concerns.
+          </p>
+
+        </section>
 
       </div>
 
-      <!-- ── Sidebar ─────────────────────────────────────── -->
+
+      <!-- =================================================
+           RESULTS SIDEBAR
+      ================================================== -->
+
       <aside class="results-sidebar">
 
-        <div class="sidebar-card">
-          <div class="sidebar-title">Confidence Legend</div>
+
+        <!-- MODEL SCORE INFORMATION -->
+
+        <section class="sidebar-card">
+
+          <div class="sidebar-title">
+            Understanding Model Scores
+          </div>
+
           <div class="legend-item">
+
             <span class="legend-dot legend-dot--high"></span>
+
             <div>
-              <div class="legend-name">High (≥60%)</div>
-              <div class="legend-desc">Strong signal from symptom analysis</div>
+
+              <div class="legend-name">
+                Higher model score
+              </div>
+
+              <div class="legend-desc">
+                A higher relative score within the model's
+                output distribution.
+              </div>
+
             </div>
+
           </div>
+
+
           <div class="legend-item">
+
             <span class="legend-dot legend-dot--mod"></span>
+
             <div>
-              <div class="legend-name">Moderate (30–60%)</div>
-              <div class="legend-desc">Consider differential diagnoses</div>
+
+              <div class="legend-name">
+                Intermediate model score
+              </div>
+
+              <div class="legend-desc">
+                A lower-ranked output relative to the
+                highest-scoring class.
+              </div>
+
             </div>
+
           </div>
+
+
           <div class="legend-item">
+
             <span class="legend-dot legend-dot--low"></span>
-            <div>
-              <div class="legend-name">Low (&lt;30%)</div>
-              <div class="legend-desc">Consult specialist for full workup</div>
-            </div>
-          </div>
-        </div>
 
-        <div class="sidebar-card">
-          <div class="sidebar-title">PEPA Fusion Status</div>
+            <div>
+
+              <div class="legend-name">
+                Lower model score
+              </div>
+
+              <div class="legend-desc">
+                A lower relative score. It does not
+                rule out a medical condition.
+              </div>
+
+            </div>
+
+          </div>
+
+          <p class="metrics-note">
+            Score ranges are not clinical confidence levels.
+          </p>
+
+        </section>
+
+
+        <!-- PEPA PROCESSING STATUS -->
+
+        <section class="sidebar-card">
+
+          <div class="sidebar-title">
+            Processing Configuration
+          </div>
+
+
           {% if image_used %}
-          <div class="fusion-status fusion-status--multi">
-            <div class="fusion-icon">🧬</div>
-            <div>
-              <div class="fusion-mode">Multimodal Active</div>
-              <div class="fusion-desc">
-                PEPA gate combined CNN image features with NLP symptom features.
-                α weight determined from [f_img; f_txt].
-              </div>
-            </div>
-          </div>
-          {% else %}
-          <div class="fusion-status fusion-status--text">
-            <div class="fusion-icon">📝</div>
-            <div>
-              <div class="fusion-mode">Text-only Mode</div>
-              <div class="fusion-desc">
-                No image uploaded. PEPA gate set α → 0, routing
-                prediction entirely through the NLP branch.
-                Upload a medical image for multimodal fusion.
-              </div>
-            </div>
-          </div>
-          {% endif %}
-        </div>
 
-        <div class="sidebar-card">
-          <div class="sidebar-title">Model Info</div>
-          <div class="model-info-row">
-            <span class="mi-label">Architecture</span>
-            <span class="mi-val">CNN + NLP + PEPA</span>
+          <div class="fusion-status fusion-status--multi">
+
+            <div class="fusion-icon" aria-hidden="true">
+              🧬
+            </div>
+
+            <div>
+
+              <div class="fusion-mode">
+                Image + Text Input
+              </div>
+
+              <div class="fusion-desc">
+                The submitted image and symptom text were
+                supplied to the CNN and NLP branches,
+                respectively, for model processing.
+              </div>
+
+            </div>
+
           </div>
-          <div class="model-info-row">
-            <span class="mi-label">CNN backbone</span>
-            <span class="mi-val">EfficientNetB0</span>
+
+          {% else %}
+
+          <div class="fusion-status fusion-status--text">
+
+            <div class="fusion-icon" aria-hidden="true">
+              📝
+            </div>
+
+            <div>
+
+              <div class="fusion-mode">
+                Zero-Image Fallback
+              </div>
+
+              <div class="fusion-desc">
+                No image was supplied. The current backend
+                uses a zero-image input for the image branch.
+                This is not a separately trained NLP-only mode.
+              </div>
+
+            </div>
+
           </div>
-          <div class="model-info-row">
-            <span class="mi-label">Disease classes</span>
-            <span class="mi-val">{{ num_diseases }}</span>
+
+          {% endif %}
+
+        </section>
+
+
+        <!-- MODEL INFORMATION -->
+
+        <section class="sidebar-card">
+
+          <div class="sidebar-title">
+            Model Information
           </div>
-        </div>
+
+
+          <div class="model-info-row">
+
+            <span class="mi-label">
+              Architecture
+            </span>
+
+            <span class="mi-val">
+              CNN + NLP + PEPA
+            </span>
+
+          </div>
+
+
+          <div class="model-info-row">
+
+            <span class="mi-label">
+              CNN backbone
+            </span>
+
+            <span class="mi-val">
+              EfficientNet-B0
+            </span>
+
+          </div>
+
+
+          <div class="model-info-row">
+
+            <span class="mi-label">
+              Text features
+            </span>
+
+            <span class="mi-val">
+              TF-IDF
+            </span>
+
+          </div>
+
+
+          <div class="model-info-row">
+
+            <span class="mi-label">
+              Output classes
+            </span>
+
+            <span class="mi-val">
+              {{ num_diseases }}
+            </span>
+
+          </div>
+
+        </section>
+
+
+        <!-- SAFETY NOTICE -->
+
+        <section class="sidebar-card disclaimer-card">
+
+          <div class="sidebar-title">
+            ⚕ Safety Notice
+          </div>
+
+          <p class="disclaimer-text">
+            Do not delay medical care while using this
+            experimental application.
+
+            For severe or rapidly worsening symptoms,
+            contact emergency medical services or visit
+            the nearest emergency department.
+          </p>
+
+        </section>
+
 
       </aside>
+
     </div>
+
   </main>
 
-  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+  <!-- =====================================================
+       FOOTER
+  ====================================================== -->
+
+  <footer class="site-footer">
+
+    <p>
+      Medical Diagnose · Experimental Multimodal AI Research
+    </p>
+
+    <p>
+      Not intended for clinical use.
+    </p>
+
+  </footer>
+
+
+  <!-- =====================================================
+       RESULT BAR ANIMATION
+  ====================================================== -->
+
   <script>
-    // Animate bars on load
-    document.addEventListener('DOMContentLoaded', () => {
-      document.querySelectorAll('.diag-bar-fill').forEach(bar => {
-        const w = bar.dataset.width;
-        bar.style.width = '0%';
-        setTimeout(() => { bar.style.width = w + '%'; }, 200);
+
+    document.addEventListener("DOMContentLoaded", function () {
+
+      const bars = document.querySelectorAll(".diag-bar-fill");
+
+      bars.forEach(function (bar) {
+
+        const targetWidth = bar.dataset.width || "0";
+
+        requestAnimationFrame(function () {
+
+          bar.style.width = targetWidth + "%";
+
+        });
+
       });
+
     });
+
   </script>
+
 </body>
 </html>
