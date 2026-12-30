@@ -1,202 +1,679 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Medical Diagnose — AI Medical Diagnosis</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+
+  <meta name="theme-color" content="#07111f" />
+  <meta name="description" content="Medical Diagnose — a multimodal AI research prototype combining NLP and medical image analysis." />
+
+  <title>Medical Diagnose | Multimodal AI Research</title>
+
+  <link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}"
+  />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
 </head>
+
 <body>
+
+  <!-- =====================================================
+       HEADER
+  ====================================================== -->
 
   <header class="site-header">
     <div class="header-inner">
-      <div class="logo">
-        <span class="logo-icon">⚕</span>
-        <span class="logo-text">MedAI <span class="logo-accent">Diagnose</span></span>
-      </div>
-      <div class="header-nav">
+
+      <a href="/" class="logo" aria-label="MedAI Diagnose home">
+        <span class="logo-icon" aria-hidden="true">⚕</span>
+        <span class="logo-text">
+          MedAI <span class="logo-accent">Diagnose</span>
+        </span>
+      </a>
+
+      <nav class="header-nav" aria-label="Main navigation">
         <span class="nav-badge">CNN + NLP + PEPA</span>
-      </div>
+      </nav>
+
     </div>
   </header>
 
+
+  <!-- =====================================================
+       HERO SECTION
+  ====================================================== -->
+
   <section class="hero">
+
     <div class="hero-glow"></div>
+
     <div class="hero-inner">
-      <div class="hero-tag">297 Disease Classes · Multimodal AI · SRM IST Delhi-NCR</div>
-      <h1 class="hero-title">
-        Describe your symptoms.<br />
-        <span class="hero-accent">Get AI-powered diagnosis.</span>
-      </h1>
-      <p class="hero-sub">
-        Combining symptom text with medical image recognition through
-        Patient-Evidence-Prior Attention (PEPA) fusion.
-      </p>
-      <div class="hero-stats">
-        <div class="hstat"><span class="hstat-val">{{ top1_accuracy }}%</span><span class="hstat-lbl">Top-1 Accuracy</span></div>
-        <div class="hstat-sep"></div>
-        <div class="hstat"><span class="hstat-val">{{ top3_accuracy }}%</span><span class="hstat-lbl">Top-3 Accuracy</span></div>
-        <div class="hstat-sep"></div>
-        <div class="hstat"><span class="hstat-val">297</span><span class="hstat-lbl">Disease Classes</span></div>
+
+      <div class="hero-tag">
+        MULTIMODAL MEDICAL AI
+        <span aria-hidden="true">·</span>
+        297 DISEASE CLASSES
+        <span aria-hidden="true">·</span>
+        RESEARCH PROTOTYPE
       </div>
+
+      <div class="orbital-stage" aria-hidden="true">
+
+        <div class="orbital-glow"></div>
+
+        <div class="orbital-sphere">
+
+          <div class="sphere-core"></div>
+          <div class="sphere-highlight"></div>
+
+        </div>
+
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+        <div class="orbit orbit-three"></div>
+
+        <div class="orbital-label">
+          <span class="orbital-indicator"></span>
+          MULTIMODAL AI SYSTEM
+        </div>
+
+      </div>
+
+
+      <div class="hero-copy">
+
+        <div class="hero-eyebrow">
+          INTELLIGENT MEDICAL DATA ANALYSIS
+        </div>
+
+        <h1 class="hero-title">
+          Understand the signals.
+          <br />
+          <span class="hero-accent">
+            Explore the evidence.
+          </span>
+        </h1>
+
+        <p class="hero-sub">
+          An experimental multimodal AI platform combining
+          symptom-text processing and medical image analysis
+          through Patient-Evidence-Prior Attention (PEPA) fusion.
+        </p>
+
+        <div class="hero-stats">
+
+          <div class="hstat">
+            <span class="hstat-val">{{ top1_accuracy }}%</span>
+            <span class="hstat-lbl">Top-1 Model Accuracy</span>
+          </div>
+
+          <div class="hstat-sep"></div>
+
+          <div class="hstat">
+            <span class="hstat-val">{{ top3_accuracy }}%</span>
+            <span class="hstat-lbl">Top-3 Model Accuracy</span>
+          </div>
+
+          <div class="hstat-sep"></div>
+
+          <div class="hstat">
+            <span class="hstat-val">297</span>
+            <span class="hstat-lbl">Output Classes</span>
+          </div>
+
+        </div>
+
+        <p class="metrics-note">
+          Model evaluation metrics, not individual patient
+          diagnostic probabilities.
+        </p>
+
+      </div>
+
     </div>
+
   </section>
 
+
+  <!-- =====================================================
+       MAIN APPLICATION
+  ====================================================== -->
+
   <main class="page-body">
+
     <div class="form-wrap">
 
+      <div class="section-intro">
+
+        <div class="section-kicker">
+          <span class="section-kicker-dot"></span>
+          ANALYSIS WORKSPACE
+        </div>
+
+        <h2 class="section-heading">
+          Start an analysis
+        </h2>
+
+        <p class="section-description">
+          Provide symptom information and, optionally,
+          a medical image for multimodal model processing.
+        </p>
+
+      </div>
+
+
+      <!-- ERROR MESSAGE -->
+
       {% if error %}
-      <div class="alert-error">
-        <span>⚠</span> {{ error }}
+      <div class="alert-error" role="alert">
+        <span aria-hidden="true">⚠</span>
+        {{ error }}
       </div>
       {% endif %}
 
-      <form id="diagnoseForm" action="/predict" method="POST" enctype="multipart/form-data">
 
-        <!-- Step 1: Symptoms -->
-        <div class="card">
+      <!-- =================================================
+           DIAGNOSIS FORM
+      ================================================== -->
+
+      <form
+        id="diagnoseForm"
+        action="/predict"
+        method="POST"
+        enctype="multipart/form-data"
+      >
+
+
+        <!-- STEP 01: SYMPTOMS -->
+
+        <section class="card">
+
           <div class="card-header">
+
             <span class="step-num">01</span>
+
             <div>
-              <div class="card-title">Describe Your Symptoms</div>
-              <div class="card-hint">Plain language — e.g. "fever, persistent cough, chest tight for 3 days"</div>
+              <div class="card-title">
+                Symptom information
+              </div>
+
+              <div class="card-hint">
+                Describe the symptoms in your own words.
+              </div>
             </div>
+
           </div>
+
+
+          <label for="symptoms" class="field-label">
+            Symptom description
+          </label>
+
           <textarea
             id="symptoms"
             name="symptoms"
             class="symptom-textarea"
-            placeholder="I have had fever and dry cough for 5 days, feeling exhausted, chest feels heavy and tight..."
+            placeholder="Example: I have experienced fever and dry cough for five days, along with fatigue..."
             rows="5"
             required
+            aria-describedby="symptoms-help"
           ></textarea>
-          <div class="chips-label">Quick-add symptoms:</div>
-          <div class="chips-row" id="chipsGrid">
-            {% for symptom in symptom_list %}
-            <button type="button" class="chip" data-symptom="{{ symptom }}">{{ symptom }}</button>
-            {% endfor %}
-          </div>
-        </div>
 
-        <!-- Step 2: Image -->
-        <div class="card">
-          <div class="card-header">
-            <span class="step-num">02</span>
-            <div>
-              <div class="card-title">
-                Upload Medical Image
-                <span class="opt-tag">Optional</span>
-              </div>
-              <div class="card-hint">X-ray · CT scan · skin photo · eye fundus — max 16 MB</div>
-            </div>
+          <div class="field-footer" id="symptoms-help">
+            <span>
+              Use clear descriptions of the available information.
+            </span>
           </div>
+
+
+          <div class="chips-label">
+            QUICK-ADD SYMPTOMS
+          </div>
+
+          <div class="chips-row" id="chipsGrid">
+
+            {% for symptom in symptom_list %}
+
+            <button
+              type="button"
+              class="chip"
+              data-symptom="{{ symptom }}"
+            >
+              {{ symptom }}
+            </button>
+
+            {% endfor %}
+
+          </div>
+
+        </section>
+
+
+        <!-- STEP 02: MEDICAL IMAGE -->
+
+        <section class="card">
+
+          <div class="card-header">
+
+            <span class="step-num">02</span>
+
+            <div>
+
+              <div class="card-title">
+                Medical image
+                <span class="opt-tag">OPTIONAL</span>
+              </div>
+
+              <div class="card-hint">
+                Provide an image for the CNN processing branch.
+              </div>
+
+            </div>
+
+          </div>
+
+
+          <label class="field-label" for="imageInput">
+            Upload an image
+          </label>
+
 
           <div class="drop-zone" id="dropZone">
-            <input type="file" id="imageInput" name="medical_image"
-                   accept=".jpg,.jpeg,.png,.bmp,.webp" class="file-input-hidden" />
+
+            <input
+              type="file"
+              id="imageInput"
+              name="medical_image"
+              accept=".jpg,.jpeg,.png,.bmp,.webp"
+              class="file-input-hidden"
+            />
+
+
+            <!-- EMPTY UPLOAD STATE -->
+
             <div id="dropIdle" class="drop-idle">
-              <div class="drop-icon">🩻</div>
-              <div class="drop-text">Drag &amp; drop image here</div>
-              <div class="drop-sub">or <span class="drop-browse" id="dropBrowse">browse files</span></div>
-              <div class="drop-formats">JPG · PNG · BMP · WEBP</div>
-            </div>
-            <div id="dropPreview" class="drop-preview" style="display:none;">
-              <img id="previewImg" src="" alt="preview" class="preview-image" />
-              <div class="preview-meta">
-                <span id="previewName" class="preview-filename"></span>
-                <button type="button" class="remove-img-btn" id="removeBtn">✕ Remove</button>
+
+              <div class="drop-icon" aria-hidden="true">
+                🩻
               </div>
+
+              <div class="drop-text">
+                Add a medical image
+              </div>
+
+              <div class="drop-sub">
+                Drag and drop or
+                <span class="drop-browse" id="dropBrowse">
+                  browse files
+                </span>
+              </div>
+
+              <div class="drop-formats">
+                JPG · JPEG · PNG · BMP · WEBP
+                <span aria-hidden="true">|</span>
+                MAX 16 MB
+              </div>
+
             </div>
+
+
+            <!-- IMAGE PREVIEW STATE -->
+
+            <div
+              id="dropPreview"
+              class="drop-preview"
+              style="display:none;"
+            >
+
+              <img
+                id="previewImg"
+                src=""
+                alt="Selected medical image preview"
+                class="preview-image"
+              />
+
+              <div class="preview-meta">
+
+                <span
+                  id="previewName"
+                  class="preview-filename"
+                ></span>
+
+                <button
+                  type="button"
+                  class="remove-img-btn"
+                  id="removeBtn"
+                >
+                  ✕ Remove
+                </button>
+
+              </div>
+
+            </div>
+
           </div>
+
 
           <div class="pepa-note">
-            <span class="pepa-note-icon">ℹ</span>
-            No image? The PEPA gate routes prediction through the NLP branch automatically.
-            Uploading an image enables multimodal CNN + NLP fusion.
-          </div>
-        </div>
 
-        <button type="submit" class="submit-btn" id="submitBtn">
-          <span>Run AI Diagnosis</span>
-          <span class="btn-arrow">→</span>
+            <span class="pepa-note-icon" aria-hidden="true">
+              ℹ
+            </span>
+
+            <p>
+              <strong>Multimodal processing:</strong>
+              Without an image, the NLP branch processes the
+              symptom description. With an image, the system
+              can use the CNN and NLP branches together through
+              the PEPA fusion architecture.
+            </p>
+
+          </div>
+
+        </section>
+
+
+        <!-- SUBMIT -->
+
+        <button
+          type="submit"
+          class="submit-btn"
+          id="submitBtn"
+        >
+
+          <span>Run Model Analysis</span>
+
+          <span class="btn-arrow" aria-hidden="true">
+            →
+          </span>
+
         </button>
+
+
+        <p class="form-footnote">
+          This research prototype is not a substitute for
+          professional medical assessment.
+        </p>
 
       </form>
 
-      <!-- Loading overlay -->
-      <div class="loading-overlay" id="loadingOverlay">
+
+      <!-- =================================================
+           LOADING OVERLAY
+      ================================================== -->
+
+      <div
+        class="loading-overlay"
+        id="loadingOverlay"
+        aria-live="polite"
+        aria-label="Model processing"
+      >
+
         <div class="loading-card">
+
           <div class="loading-ring"></div>
-          <div class="loading-title">Analysing your input...</div>
-          <div class="loading-pipeline" id="loadingPipeline">
-            <div class="lpipe-step active" id="ls1">① TF-IDF encoding</div>
-            <div class="lpipe-step" id="ls2">② NLP encoder (Dense 512→128)</div>
-            <div class="lpipe-step" id="ls3">③ CNN encoder (EfficientNetB0)</div>
-            <div class="lpipe-step" id="ls4">④ PEPA attention fusion</div>
-            <div class="lpipe-step" id="ls5">⑤ Classifier → Top-3 diseases</div>
+
+          <div class="loading-title">
+            Processing model input...
           </div>
+
+          <div
+            class="loading-pipeline"
+            id="loadingPipeline"
+          >
+
+            <div class="lpipe-step active" id="ls1">
+              ① TF-IDF encoding
+            </div>
+
+            <div class="lpipe-step" id="ls2">
+              ② NLP encoder (Dense 512→128)
+            </div>
+
+            <div class="lpipe-step" id="ls3">
+              ③ CNN encoder (EfficientNetB0)
+            </div>
+
+            <div class="lpipe-step" id="ls4">
+              ④ PEPA attention fusion
+            </div>
+
+            <div class="lpipe-step" id="ls5">
+              ⑤ Classifier → Top-3 outputs
+            </div>
+
+          </div>
+
         </div>
+
       </div>
 
     </div>
 
-    <!-- Sidebar -->
+
+    <!-- =================================================
+         SIDEBAR
+    ================================================== -->
+
     <aside class="sidebar">
-      <div class="sidebar-card">
-        <div class="sidebar-title">How It Works</div>
-        <div class="pipeline-viz">
-          <div class="pv-step">
-            <div class="pv-dot pv-dot--nlp"></div>
-            <div class="pv-info">
-              <div class="pv-name">NLP Encoder</div>
-              <div class="pv-desc">TF-IDF(500) → Dense → f_txt ∈ R¹²⁸</div>
-            </div>
-          </div>
-          <div class="pv-step">
-            <div class="pv-dot pv-dot--cnn"></div>
-            <div class="pv-info">
-              <div class="pv-name">CNN Encoder</div>
-              <div class="pv-desc">EfficientNetB0 → f_img ∈ R¹²⁸</div>
-            </div>
-          </div>
-          <div class="pv-step">
-            <div class="pv-dot pv-dot--pepa"></div>
-            <div class="pv-info">
-              <div class="pv-name">PEPA Gate</div>
-              <div class="pv-desc">α = σ(W·[f_img; f_txt]) → fused ∈ R¹²⁸</div>
-            </div>
-          </div>
-          <div class="pv-step">
-            <div class="pv-dot pv-dot--out"></div>
-            <div class="pv-info">
-              <div class="pv-name">Classifier</div>
-              <div class="pv-desc">Dense(256→128→297) → Top-3 diseases</div>
-            </div>
-          </div>
+
+
+      <!-- MODEL ARCHITECTURE -->
+
+      <section class="sidebar-card">
+
+        <div class="sidebar-title">
+          Model architecture
         </div>
-      </div>
 
-      <div class="sidebar-card disclaimer-card">
-        <div class="sidebar-title">⚕ Medical Disclaimer</div>
-        <p class="disclaimer-text">
-          This system is for educational and research purposes only.
-          It does not replace professional medical consultation or diagnosis.
-          Always consult a qualified healthcare professional.
+        <p class="sidebar-intro">
+          An overview of the multimodal processing pipeline.
         </p>
-      </div>
 
-      <div class="sidebar-card team-card">
-        <div class="sidebar-title">Research Project</div>
-        <div class="team-member">Palak Gautam</div>
-        <div class="guide">Guide: Dr. Madhuri Sharma</div>
-        <div class="institution">SRM IST Delhi-NCR Campus</div>
-      </div>
+
+        <div class="pipeline-viz">
+
+
+          <div class="pv-step">
+
+            <div class="pv-dot pv-dot--nlp"></div>
+
+            <div class="pv-info">
+
+              <div class="pv-name">
+                NLP Encoder
+              </div>
+
+              <div class="pv-desc">
+                TF-IDF(500) → Dense → f_txt ∈ R¹²⁸
+              </div>
+
+            </div>
+
+          </div>
+
+
+          <div class="pv-step">
+
+            <div class="pv-dot pv-dot--cnn"></div>
+
+            <div class="pv-info">
+
+              <div class="pv-name">
+                CNN Encoder
+              </div>
+
+              <div class="pv-desc">
+                EfficientNetB0 → f_img ∈ R¹²⁸
+              </div>
+
+            </div>
+
+          </div>
+
+
+          <div class="pv-step">
+
+            <div class="pv-dot pv-dot--pepa"></div>
+
+            <div class="pv-info">
+
+              <div class="pv-name">
+                PEPA Fusion Gate
+              </div>
+
+              <div class="pv-desc">
+                α = σ(W·[f_img; f_txt])
+              </div>
+
+            </div>
+
+          </div>
+
+
+          <div class="pv-step">
+
+            <div class="pv-dot pv-dot--out"></div>
+
+            <div class="pv-info">
+
+              <div class="pv-name">
+                Classification Layer
+              </div>
+
+              <div class="pv-desc">
+                Dense(256→128→297) → Top-3 outputs
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- RESEARCH INFORMATION -->
+
+      <section class="sidebar-card">
+
+        <div class="sidebar-title">
+          Research overview
+        </div>
+
+        <div class="research-item">
+
+          <span class="research-label">
+            INPUT MODALITIES
+          </span>
+
+          <span class="research-value">
+            Text + Image
+          </span>
+
+        </div>
+
+        <div class="research-item">
+
+          <span class="research-label">
+            FUSION MECHANISM
+          </span>
+
+          <span class="research-value">
+            PEPA Attention
+          </span>
+
+        </div>
+
+        <div class="research-item">
+
+          <span class="research-label">
+            IMAGE BACKBONE
+          </span>
+
+          <span class="research-value">
+            EfficientNetB0
+          </span>
+
+        </div>
+
+        <div class="research-item">
+
+          <span class="research-label">
+            OUTPUT
+          </span>
+
+          <span class="research-value">
+            Top-3 Model Predictions
+          </span>
+
+        </div>
+
+      </section>
+
+
+      <!-- MEDICAL DISCLAIMER -->
+
+      <section class="sidebar-card disclaimer-card">
+
+        <div class="sidebar-title">
+          ⚕ Medical disclaimer
+        </div>
+
+        <p class="disclaimer-text">
+          This system is an educational and research prototype.
+          Its predictions are experimental model outputs and
+          must not be used for self-diagnosis, treatment decisions
+          or emergencies. It does not replace a qualified
+          healthcare professional.
+        </p>
+
+      </section>
+
+
+      <!-- PROJECT DETAILS -->
+
+      <section class="sidebar-card team-card">
+
+        <div class="sidebar-title">
+          Research project
+        </div>
+
+        <div class="team-member">
+          Palak Gautam
+        </div>
+
+        <div class="guide">
+          Guide: Dr. Madhuri Sharma
+        </div>
+
+        <div class="institution">
+          SRM IST Delhi-NCR Campus
+        </div>
+
+      </section>
+
+
     </aside>
+
   </main>
 
+
+  <!-- =====================================================
+       JAVASCRIPT
+  ====================================================== -->
+
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
 </body>
 </html>
