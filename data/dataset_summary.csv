@@ -1,0 +1,5 @@
+Dataset,Original_Images,Duplicates_Removed,Prepared_Images,Training,Validation,Testing,Classes
+Respiratory,42330,114,42216,29550,6333,6333,4
+Brain_MRI,7200,187,7013,4614,815,1584,4
+Skin_Lesion_HAM10000,10015,2,10013,6025,1980,2008,7
+TOTAL,59545,303,59242,40189,9128,9925,15
