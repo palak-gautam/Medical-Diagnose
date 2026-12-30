@@ -1,29 +1,14 @@
 
 """
 Medical Diagnose — Flask Inference Server
-==========================================
-Multimodal Medical AI Research Prototype
-CNN + NLP + PEPA | PyTorch | Flask
+Multimodal AI Prototype | CNN + NLP + PEPA
 
-ROUTES
-------
+Routes:
 GET  /          Landing page
 GET  /dashboard Diagnosis workspace
 POST /predict   Model inference
 GET  /predict   Redirect to dashboard
-GET  /health    Model and device status
-
-MODEL
------
-CNN: EfficientNetB0
-NLP: TF-IDF + Dense Encoder
-Fusion: Patient-Evidence-Prior Attention (PEPA)
-Output: Ranked disease predictions
-
-Authors:
-Palak Gautam
-Guide: Dr. Madhuri Sharma
-SRM IST Delhi-NCR Campus
+GET  /health    System status
 """
 
 import os
@@ -32,6 +17,7 @@ import io
 import csv
 import pickle
 import logging
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -39,7 +25,7 @@ import torch.nn as nn
 import torchvision.models as models
 import torchvision.transforms as transforms
 
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 from flask import (
     Flask,
@@ -54,143 +40,48 @@ from werkzeug.utils import secure_filename
 
 
 # ================================================================
-# LOGGING
+# CONFIGURATION
 # ================================================================
 
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S"
+    format="%(asctime)s %(levelname)s %(message)s"
 )
 
 log = logging.getLogger(__name__)
 
+BASE_DIR = Path(__file__).resolve().parent.parent
 
-# ================================================================
-# PATH CONFIGURATION
-# ================================================================
+ARTIFACTS_DIR = BASE_DIR / "artifacts"
+RESULTS_DIR = BASE_DIR / "results"
 
-BASE_DIR = os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__))
-)
+TEMPLATES_DIR = BASE_DIR / "webapp" / "templates"
+STATIC_DIR = BASE_DIR / "webapp" / "static"
+UPLOAD_DIR = STATIC_DIR / "uploads"
 
-ARTIFACTS_DIR = os.path.join(BASE_DIR, "artifacts")
-UPLOAD_DIR = os.path.join(
-    BASE_DIR, "webapp", "static", "uploads"
-)
-TEMPLATES_DIR = os.path.join(
-    BASE_DIR, "webapp", "templates"
-)
-STATIC_DIR = os.path.join(
-    BASE_DIR, "webapp", "static"
-)
-RESULTS_DIR = os.path.join(BASE_DIR, "results")
-
-ALLOWED_EXTENSIONS = {
-    "jpg", "jpeg", "png", "bmp", "webp"
-}
+ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "bmp", "webp"}
 
 MAX_FILE_SIZE_MB = 16
 IMG_SIZE = (224, 224)
+TFIDF_DIM = 500
 
-os.makedirs(UPLOAD_DIR, exist_ok=True)
-
-
-# ================================================================
-# FLASK APPLICATION
-# ================================================================
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 app = Flask(
     __name__,
-    template_folder=TEMPLATES_DIR,
-    static_folder=STATIC_DIR
+    template_folder=str(TEMPLATES_DIR),
+    static_folder=str(STATIC_DIR)
 )
 
-app.config["MAX_CONTENT_LENGTH"] = (
-    MAX_FILE_SIZE_MB * 1024 * 1024
-)
-
+app.config["MAX_CONTENT_LENGTH"] = MAX_FILE_SIZE_MB * 1024 * 1024
 app.config["SECRET_KEY"] = os.environ.get(
     "SECRET_KEY",
-    os.urandom(24).hex()
+    "medical-diagnose-development-key"
 )
 
 
 # ================================================================
-# MODEL EVALUATION METRICS
-# ================================================================
-
-def load_homepage_accuracy(
-    default_top1="87.0",
-    default_top3="97.14"
-):
-    """
-    Load Top-1 and Top-3 evaluation metrics
-    from the A7 experiment in the results CSV.
-    """
-
-    csv_path = os.path.join(
-        RESULTS_DIR,
-        "ablation_results.csv"
-    )
-
-    if not os.path.exists(csv_path):
-        return default_top1, default_top3
-
-    try:
-        with open(
-            csv_path,
-            "r",
-            encoding="utf-8"
-        ) as file:
-
-            rows = list(csv.DictReader(file))
-
-        if not rows:
-            return default_top1, default_top3
-
-        selected = next(
-            (
-                row for row in rows
-                if str(
-                    row.get("variant", "")
-                ).strip().upper() == "A7"
-            ),
-            None
-        )
-
-        if selected is None:
-            return default_top1, default_top3
-
-        top1 = f"{float(selected['top1']):.2f}"
-        top3 = f"{float(selected['top3']):.2f}"
-
-        return top1, top3
-
-    except Exception as error:
-        log.warning(
-            "Could not load evaluation metrics: %s",
-            error
-        )
-
-        return default_top1, default_top3
-
-
-HOME_TOP1, HOME_TOP3 = load_homepage_accuracy()
-
-
-@app.context_processor
-def inject_homepage_metrics():
-    """Make evaluation metrics available to templates."""
-
-    return {
-        "top1_accuracy": HOME_TOP1,
-        "top3_accuracy": HOME_TOP3
-    }
-
-
-# ================================================================
-# DEVICE CONFIGURATION
+# DEVICE
 # ================================================================
 
 device = torch.device(
@@ -200,34 +91,19 @@ device = torch.device(
 log.info("Inference device: %s", device)
 
 if torch.cuda.is_available():
-
-    log.info(
-        "GPU: %s",
-        torch.cuda.get_device_name(0)
-    )
-
-    log.info(
-        "VRAM: %.1f GB",
-        torch.cuda.get_device_properties(
-            0
-        ).total_memory / 1e9
-    )
-
-    torch.backends.cudnn.benchmark = True
+    log.info("GPU: %s", torch.cuda.get_device_name(0))
 
 
 # ================================================================
 # MODEL ARCHITECTURE
-# Must match the training notebook.
+#
+# Keep this architecture identical to the architecture
+# used to train the saved model checkpoint.
 # ================================================================
 
 class NLPEncoder(nn.Module):
 
-    def __init__(
-        self,
-        input_dim=500,
-        embed_dim=128
-    ):
+    def __init__(self, input_dim=500, embed_dim=128):
         super().__init__()
 
         self.net = nn.Sequential(
@@ -251,16 +127,12 @@ class NLPEncoder(nn.Module):
 
 class CNNEncoder(nn.Module):
 
-    def __init__(
-        self,
-        embed_dim=128,
-        freeze_base=True
-    ):
+    def __init__(self, embed_dim=128, freeze_base=True):
         super().__init__()
 
-        base = models.efficientnet_b0(
-            weights=models.EfficientNet_B0_Weights.IMAGENET1K_V1
-        )
+        # The complete trained checkpoint supplies the weights.
+        # No ImageNet download is required during inference.
+        base = models.efficientnet_b0(weights=None)
 
         self.features = base.features
         self.avgpool = base.avgpool
@@ -282,21 +154,14 @@ class CNNEncoder(nn.Module):
         )
 
     def forward(self, x):
-
         features = self.features(x)
         pooled = self.avgpool(features)
-
         return self.head(pooled)
 
 
 class PEPAModule(nn.Module):
 
-    def __init__(
-        self,
-        img_dim=128,
-        txt_dim=128,
-        hidden_dim=64
-    ):
+    def __init__(self, img_dim=128, txt_dim=128, hidden_dim=64):
         super().__init__()
 
         self.gate_h = nn.Linear(
@@ -304,33 +169,18 @@ class PEPAModule(nn.Module):
             hidden_dim
         )
 
-        self.gate_o = nn.Linear(
-            hidden_dim,
-            img_dim
-        )
-
-        self.txt_proj = nn.Linear(
-            txt_dim,
-            img_dim
-        )
+        self.gate_o = nn.Linear(hidden_dim, img_dim)
+        self.txt_proj = nn.Linear(txt_dim, img_dim)
 
         self.relu = nn.ReLU()
         self.sigmoid = nn.Sigmoid()
 
     def forward(self, f_img, f_txt):
 
-        combined = torch.cat(
-            [f_img, f_txt],
-            dim=1
-        )
+        combined = torch.cat([f_img, f_txt], dim=1)
 
-        hidden = self.relu(
-            self.gate_h(combined)
-        )
-
-        alpha = self.sigmoid(
-            self.gate_o(hidden)
-        )
+        hidden = self.relu(self.gate_h(combined))
+        alpha = self.sigmoid(self.gate_o(hidden))
 
         weighted_image = alpha * f_img
 
@@ -376,9 +226,7 @@ class MedAIPipeline(nn.Module):
         ]
 
         if use_dropout:
-            classifier_layers.append(
-                nn.Dropout(0.4)
-            )
+            classifier_layers.append(nn.Dropout(0.4))
 
         classifier_layers.extend([
             nn.Linear(256, 128),
@@ -386,9 +234,7 @@ class MedAIPipeline(nn.Module):
             nn.Linear(128, num_classes)
         ])
 
-        self.classifier = nn.Sequential(
-            *classifier_layers
-        )
+        self.classifier = nn.Sequential(*classifier_layers)
 
     def forward(self, img, text):
 
@@ -404,168 +250,192 @@ class MedAIPipeline(nn.Module):
 
 
 # ================================================================
-# LOAD MODEL ARTIFACTS
+# LOAD ARTIFACTS
 # ================================================================
 
-log.info("Loading model artifacts...")
-
-# Model configuration
-
-try:
-    with open(
-        os.path.join(
-            ARTIFACTS_DIR,
-            "model_config.pkl"
-        ),
-        "rb"
-    ) as file:
-
-        model_config = pickle.load(file)
-
-    log.info(
-        "Model configuration loaded: %s",
-        model_config
-    )
-
-except Exception as error:
-
-    log.error(
-        "Model configuration unavailable: %s",
-        error
-    )
-
-    model_config = {
-        "num_classes": 100,
-        "tfidf_dim": 500,
-        "embed_dim": 128,
-        "use_dropout": True
-    }
-
-
-# Load trained model
-
 model = None
-
-try:
-
-    model = MedAIPipeline(
-        num_classes=model_config["num_classes"],
-        tfidf_dim=model_config["tfidf_dim"],
-        embed_dim=model_config["embed_dim"],
-        use_dropout=model_config["use_dropout"]
-    ).to(device)
-
-    weights_path = os.path.join(
-        ARTIFACTS_DIR,
-        "model_best.pth"
-    )
-
-    state = torch.load(
-        weights_path,
-        map_location=device,
-        weights_only=True
-    )
-
-    model.load_state_dict(state)
-    model.eval()
-
-    log.info(
-        "Trained model loaded successfully on %s",
-        device
-    )
-
-except Exception as error:
-
-    log.error(
-        "Model loading failed: %s",
-        error
-    )
-
-    model = None
-
-
-# Load label encoder
-
 encoder = None
-
-try:
-
-    with open(
-        os.path.join(
-            ARTIFACTS_DIR,
-            "encoder.pkl"
-        ),
-        "rb"
-    ) as file:
-
-        encoder = pickle.load(file)
-
-    log.info(
-        "Encoder loaded: %d classes",
-        len(encoder.classes_)
-    )
-
-except Exception as error:
-
-    log.error(
-        "Encoder loading failed: %s",
-        error
-    )
-
-
-# Load TF-IDF vectorizer
-
 vectorizer = None
-
-try:
-
-    with open(
-        os.path.join(
-            ARTIFACTS_DIR,
-            "vectorizer.pkl"
-        ),
-        "rb"
-    ) as file:
-
-        vectorizer = pickle.load(file)
-
-    log.info("TF-IDF vectorizer loaded")
-
-except Exception as error:
-
-    log.error(
-        "Vectorizer loading failed: %s",
-        error
-    )
-
-
-# Load symptom columns
-
 symptom_cols = []
+model_config = {}
 
-try:
+artifact_errors = []
 
-    with open(
-        os.path.join(
-            ARTIFACTS_DIR,
-            "symptom_cols.pkl"
-        ),
-        "rb"
-    ) as file:
 
-        symptom_cols = pickle.load(file)
+def load_pickle(filename):
 
-    log.info(
-        "Symptom columns loaded: %d",
-        len(symptom_cols)
-    )
+    path = ARTIFACTS_DIR / filename
 
-except Exception as error:
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Missing artifact: {path}"
+        )
 
-    log.warning(
-        "Symptom columns unavailable: %s",
-        error
-    )
+    with open(path, "rb") as file:
+        return pickle.load(file)
+
+
+def load_artifacts():
+
+    global model
+    global encoder
+    global vectorizer
+    global symptom_cols
+    global model_config
+
+    try:
+
+        model_config = load_pickle("model_config.pkl")
+        encoder = load_pickle("encoder.pkl")
+        vectorizer = load_pickle("vectorizer.pkl")
+
+        try:
+            symptom_cols = load_pickle("symptom_cols.pkl")
+        except FileNotFoundError:
+            symptom_cols = []
+            log.warning("symptom_cols.pkl is unavailable.")
+
+        required_config = [
+            "num_classes",
+            "tfidf_dim",
+            "embed_dim",
+            "use_dropout"
+        ]
+
+        missing_config = [
+            key for key in required_config
+            if key not in model_config
+        ]
+
+        if missing_config:
+            raise ValueError(
+                f"Missing model configuration keys: {missing_config}"
+            )
+
+        num_classes = int(model_config["num_classes"])
+        tfidf_dim = int(model_config["tfidf_dim"])
+        embed_dim = int(model_config["embed_dim"])
+
+        if num_classes != len(encoder.classes_):
+            raise ValueError(
+                "Model class count does not match label encoder."
+            )
+
+        if tfidf_dim != len(vectorizer.get_feature_names_out()):
+            raise ValueError(
+                "TF-IDF dimension does not match model configuration."
+            )
+
+        weights_path = ARTIFACTS_DIR / "model_best.pth"
+
+        if not weights_path.is_file():
+            raise FileNotFoundError(
+                f"Missing model checkpoint: {weights_path}"
+            )
+
+        try:
+            state = torch.load(
+                weights_path,
+                map_location=device,
+                weights_only=True
+            )
+        except TypeError:
+            state = torch.load(
+                weights_path,
+                map_location=device
+            )
+
+        # Support checkpoints saved as either a raw state dict
+        # or a dictionary containing state_dict.
+        if isinstance(state, dict) and "state_dict" in state:
+            state = state["state_dict"]
+
+        new_model = MedAIPipeline(
+            num_classes=num_classes,
+            tfidf_dim=tfidf_dim,
+            embed_dim=embed_dim,
+            use_dropout=bool(model_config["use_dropout"]),
+            freeze_cnn=bool(model_config.get("freeze_cnn", True))
+        ).to(device)
+
+        new_model.load_state_dict(state, strict=True)
+        new_model.eval()
+
+        model = new_model
+
+        log.info("All required model artifacts loaded successfully.")
+        log.info("Number of classes: %d", num_classes)
+        log.info("TF-IDF dimensions: %d", tfidf_dim)
+
+    except Exception as error:
+
+        model = None
+        artifact_errors.append(str(error))
+
+        log.exception("Model artifact loading failed: %s", error)
+
+
+load_artifacts()
+
+
+def is_model_ready():
+    return all([
+        model is not None,
+        encoder is not None,
+        vectorizer is not None
+    ])
+
+
+# ================================================================
+# HOMEPAGE METRICS
+# ================================================================
+
+def load_homepage_accuracy():
+
+    default_top1 = "87.00"
+    default_top3 = "97.14"
+
+    csv_path = RESULTS_DIR / "ablation_results.csv"
+
+    if not csv_path.is_file():
+        return default_top1, default_top3
+
+    try:
+
+        with open(csv_path, "r", encoding="utf-8") as file:
+            rows = list(csv.DictReader(file))
+
+        selected = next(
+            (
+                row for row in rows
+                if str(row.get("variant", "")).strip().upper() == "A7"
+            ),
+            None
+        )
+
+        if selected is None:
+            return default_top1, default_top3
+
+        top1 = f"{float(selected['top1']):.2f}"
+        top3 = f"{float(selected['top3']):.2f}"
+
+        return top1, top3
+
+    except Exception:
+        log.exception("Could not load homepage metrics.")
+        return default_top1, default_top3
+
+
+HOME_TOP1, HOME_TOP3 = load_homepage_accuracy()
+
+
+@app.context_processor
+def inject_homepage_metrics():
+
+    return {
+        "top1_accuracy": HOME_TOP1,
+        "top3_accuracy": HOME_TOP3
+    }
 
 
 # ================================================================
@@ -573,71 +443,61 @@ except Exception as error:
 # ================================================================
 
 IMG_TRANSFORM = transforms.Compose([
-
     transforms.Resize(IMG_SIZE),
-
     transforms.ToTensor(),
-
     transforms.Normalize(
         mean=[0.485, 0.456, 0.406],
         std=[0.229, 0.224, 0.225]
     )
-
 ])
 
 
+def allowed_file(filename):
+
+    return (
+        "." in filename
+        and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+    )
+
+
 def preprocess_image(file_storage):
-    """
-    Convert uploaded image into a normalized
-    PyTorch tensor of shape (1, 3, 224, 224).
-    """
 
     try:
 
-        img_bytes = file_storage.read()
+        raw_bytes = file_storage.read()
 
-        image = Image.open(
-            io.BytesIO(img_bytes)
-        ).convert("RGB")
+        if not raw_bytes:
+            raise ValueError("The uploaded image is empty.")
 
-        tensor = IMG_TRANSFORM(
-            image
-        ).unsqueeze(0)
+        with Image.open(io.BytesIO(raw_bytes)) as image:
+            image = image.convert("RGB")
+            tensor = IMG_TRANSFORM(image).unsqueeze(0)
 
         return tensor
 
-    except Exception as error:
-
-        log.warning(
-            "Image preprocessing failed: %s",
-            error
-        )
+    except (UnidentifiedImageError, OSError) as error:
 
         raise ValueError(
-            "The uploaded image could not be processed."
+            "The uploaded file is not a valid image."
         ) from error
 
 
 def get_zero_image():
-    """Return the existing text-only input tensor."""
 
-    return torch.zeros(
-        1,
-        3,
-        *IMG_SIZE
-    )
+    # Retained for compatibility with the existing trained model.
+    # This is NOT a true missing-modality mechanism.
+    return torch.zeros(1, 3, *IMG_SIZE)
 
 
 # ================================================================
-# SYMPTOM ALIAS DICTIONARY
+# SYMPTOM ALIASES
 # ================================================================
 
 ALIASES = {
 
     "shortness of breath": [
         "breathless", "cant breathe",
-        "difficulty breathing",
-        "breathing problem",
+        "difficulty breathing", "breathing problem",
         "out of breath", "dyspnea"
     ],
 
@@ -646,34 +506,24 @@ ALIASES = {
         "persistent cough", "coughing"
     ],
 
-    "breathing fast": [
-        "rapid breathing",
-        "fast breathing",
-        "hyperventilation"
-    ],
-
     "chest tightness": [
-        "tight chest",
-        "pressure in chest",
+        "tight chest", "pressure in chest",
         "chest heaviness"
     ],
 
     "headache": [
         "head pain", "head ache",
-        "migraine", "head hurts",
-        "head is pounding"
+        "migraine", "head hurts"
     ],
 
     "sharp chest pain": [
         "chest pain", "chest ache",
-        "heart pain", "angina",
-        "stabbing chest"
+        "heart pain", "angina", "stabbing chest"
     ],
 
     "abdominal pain": [
         "stomach pain", "belly pain",
-        "tummy ache", "stomach ache",
-        "gut pain", "stomach cramps"
+        "tummy ache", "stomach ache", "gut pain"
     ],
 
     "back pain": [
@@ -687,77 +537,27 @@ ALIASES = {
     ],
 
     "sore throat": [
-        "throat pain", "pharyngitis",
-        "throat hurts"
+        "throat pain", "pharyngitis", "throat hurts"
     ],
 
     "dizziness": [
-        "dizzy", "lightheaded",
-        "giddy", "vertigo", "spinning"
-    ],
-
-    "seizures": [
-        "seizure", "convulsions",
-        "fits", "epileptic attack"
-    ],
-
-    "disturbance of memory": [
-        "memory loss", "forgetful",
-        "cant remember", "forget things",
-        "poor memory"
-    ],
-
-    "focal weakness": [
-        "arm weakness", "leg weakness",
-        "face drooping", "limb weakness",
-        "one side weakness"
-    ],
-
-    "slurring words": [
-        "slurred speech",
-        "cant speak properly",
-        "garbled speech"
-    ],
-
-    "difficulty speaking": [
-        "speech difficulty",
-        "trouble speaking",
-        "aphasia", "cant talk"
-    ],
-
-    "abnormal involuntary movements": [
-        "tremors", "trembling",
-        "uncontrolled movements",
-        "twitching", "shaking"
-    ],
-
-    "insomnia": [
-        "cant sleep", "sleep problems",
-        "sleeplessness", "trouble sleeping"
+        "dizzy", "lightheaded", "giddy",
+        "vertigo", "spinning"
     ],
 
     "fever": [
         "high temperature", "high temp",
-        "pyrexia", "hot body",
-        "febrile", "feverish"
+        "pyrexia", "hot body", "feverish"
     ],
 
     "fatigue": [
-        "tired", "tiredness",
-        "exhaustion", "lethargy",
-        "no energy", "worn out",
-        "always tired"
+        "tired", "tiredness", "exhaustion",
+        "lethargy", "no energy", "worn out"
     ],
 
     "weakness": [
         "weak", "no strength",
         "body weakness", "feeling weak"
-    ],
-
-    "decreased appetite": [
-        "loss of appetite", "not hungry",
-        "no appetite", "not eating",
-        "anorexia"
     ],
 
     "nausea": [
@@ -775,22 +575,9 @@ ALIASES = {
         "loose motions", "diarrhoea"
     ],
 
-    "depression": [
-        "depressed", "feeling low",
-        "sadness", "hopeless",
-        "no motivation", "feeling down"
-    ],
-
-    "anxiety and nervousness": [
-        "anxious", "nervous",
-        "nervousness", "panic",
-        "worried", "on edge", "restless"
-    ],
-
     "rash": [
         "skin rash", "hives",
-        "itchy skin", "eruption",
-        "red spots", "skin spots", "breakout"
+        "itchy skin", "red spots", "breakout"
     ],
 
     "itching of skin": [
@@ -800,33 +587,56 @@ ALIASES = {
 
     "blurred vision": [
         "blurry vision", "vision problems",
-        "cant see clearly",
-        "fuzzy vision", "double vision"
-    ],
-
-    "hoarse voice": [
-        "hoarseness", "raspy voice",
-        "voice change", "lost voice",
-        "husky voice"
-    ],
-
-    "nasal congestion": [
-        "blocked nose", "stuffy nose",
-        "runny nose", "sneezing"
+        "cant see clearly", "fuzzy vision"
     ],
 
     "palpitations": [
         "heart racing", "heart fluttering",
-        "fast heartbeat", "heart pounding",
-        "heart skipping"
-    ],
-
-    "irregular heartbeat": [
-        "arrhythmia", "heart irregularity",
-        "uneven heartbeat"
+        "fast heartbeat", "heart pounding"
     ]
-
 }
+
+
+def parse_symptoms(user_input):
+
+    clean = re.sub(
+        r"[^a-zA-Z\s,]",
+        " ",
+        user_input.lower().strip()
+    )
+
+    clean = re.sub(r"\s+", " ", clean).strip()
+
+    detected = []
+
+    for column in symptom_cols:
+
+        column_clean = (
+            str(column).replace("_", " ").lower().strip()
+        )
+
+        found = False
+
+        if column_clean in clean:
+            found = True
+
+        else:
+
+            for alias in ALIASES.get(column_clean, []):
+
+                if re.search(
+                    r"\b" + re.escape(alias) + r"\b",
+                    clean
+                ):
+                    found = True
+                    break
+
+        if found:
+            detected.append(
+                str(column).replace("_", " ").title()
+            )
+
+    return clean, sorted(set(detected))
 
 
 # ================================================================
@@ -836,45 +646,63 @@ ALIASES = {
 EMERGENCY_KEYWORDS = [
 
     "chest pain",
-    "sharp chest pain",
     "heart attack",
-
     "shortness of breath",
     "difficulty breathing",
     "cant breathe",
-
     "loss of consciousness",
     "unconscious",
     "fainted",
     "passed out",
-
     "severe bleeding",
     "heavy bleeding",
-
     "stroke",
     "face drooping",
     "arm weakness",
     "speech difficulty",
-
     "sudden severe headache",
     "worst headache",
-
     "paralysis",
     "unable to move",
-    "numbness in face",
-
     "seizure",
     "convulsion",
-    "fitting",
-
     "throat closing",
     "anaphylaxis"
 
 ]
 
 
+def check_emergency(text):
+
+    text_lower = text.lower()
+
+    for keyword in EMERGENCY_KEYWORDS:
+
+        pattern = r"\b" + re.escape(keyword) + r"\b"
+
+        for match in re.finditer(pattern, text_lower):
+
+            preceding = text_lower[
+                max(0, match.start() - 35):match.start()
+            ]
+
+            # Basic negation recognition only.
+            # This is not a validated clinical NLP system.
+            if re.search(
+                r"\b(no|not|never|without|don't|do not|"
+                r"doesn't|does not|denies|denied)\b"
+                r"(?:\s+\w+){0,3}\s*$",
+                preceding
+            ):
+                continue
+
+            return True
+
+    return False
+
+
 # ================================================================
-# SPECIALIST RECOMMENDATION MAP
+# SPECIALIST SUGGESTIONS
 # ================================================================
 
 SPECIALIST_MAP = {
@@ -882,61 +710,41 @@ SPECIALIST_MAP = {
     "heart": "Cardiologist",
     "cardiac": "Cardiologist",
     "arrhythmia": "Cardiologist",
-    "angina": "Cardiologist",
 
     "asthma": "Pulmonologist",
     "lung": "Pulmonologist",
     "pneumonia": "Pulmonologist",
     "bronchitis": "Pulmonologist",
     "pulmonary": "Pulmonologist",
-    "tuberculosis": "Pulmonologist",
-    "covid": "Pulmonologist",
-    "emphysema": "Pulmonologist",
 
     "brain": "Neurologist",
     "neurol": "Neurologist",
     "migraine": "Neurologist",
     "epilepsy": "Neurologist",
-    "seizure": "Neurologist",
     "stroke": "Neurologist",
     "parkinson": "Neurologist",
     "alzheimer": "Neurologist",
-    "dementia": "Neurologist",
-    "meningioma": "Neurologist",
 
     "depression": "Psychiatrist",
     "anxiety": "Psychiatrist",
     "bipolar": "Psychiatrist",
-    "schizophrenia": "Psychiatrist",
-    "panic": "Psychiatrist",
-    "psychosis": "Psychiatrist",
-    "ptsd": "Psychiatrist",
-    "insomnia": "Psychiatrist",
 
     "gastro": "Gastroenterologist",
     "liver": "Gastroenterologist",
     "stomach": "Gastroenterologist",
     "colon": "Gastroenterologist",
-    "hepatitis": "Gastroenterologist",
-    "cirrhosis": "Gastroenterologist",
 
     "diabetes": "Endocrinologist",
     "thyroid": "Endocrinologist",
     "hormone": "Endocrinologist",
-    "adrenal": "Endocrinologist",
-    "hypoglycemia": "Endocrinologist",
 
     "skin": "Dermatologist",
     "dermat": "Dermatologist",
     "eczema": "Dermatologist",
-    "psoriasis": "Dermatologist",
-    "melanoma": "Dermatologist",
-    "acne": "Dermatologist",
 
     "kidney": "Nephrologist",
     "renal": "Nephrologist",
 
-    "cystitis": "Urologist",
     "bladder": "Urologist",
     "urinary": "Urologist",
     "prostate": "Urologist",
@@ -944,72 +752,28 @@ SPECIALIST_MAP = {
     "eye": "Ophthalmologist",
     "vision": "Ophthalmologist",
     "cataract": "Ophthalmologist",
-    "glaucoma": "Ophthalmologist",
-    "retinopathy": "Ophthalmologist",
 
     "joint": "Rheumatologist",
     "arthritis": "Rheumatologist",
-    "fibromyalgia": "Rheumatologist",
-    "lupus": "Rheumatologist",
 
     "fracture": "Orthopaedic Surgeon",
     "bone": "Orthopaedic Surgeon",
-    "spondyl": "Orthopaedic Surgeon",
 
     "cancer": "Oncologist",
     "tumor": "Oncologist",
     "lymphoma": "Oncologist",
-    "leukemia": "Oncologist",
 
     "vaginal": "Gynaecologist",
     "uterine": "Gynaecologist",
     "ovarian": "Gynaecologist",
-    "menstrual": "Gynaecologist",
-
-    "pregnancy": "Obstetrician",
-    "endometri": "Gynaecologist",
-
-    "malaria": "Infectious Disease Specialist",
-    "typhoid": "Infectious Disease Specialist",
-    "sepsis": "Infectious Disease Specialist",
 
     "throat": "ENT Specialist",
     "sinus": "ENT Specialist",
-    "nasal": "ENT Specialist",
-    "tonsil": "ENT Specialist",
-
-    "hemorrhage": "Emergency Medicine",
-    "poisoning": "Emergency Medicine"
-
+    "nasal": "ENT Specialist"
 }
 
 
-# ================================================================
-# HELPER FUNCTIONS
-# ================================================================
-
-def is_model_ready():
-    """Check whether required inference artifacts are loaded."""
-
-    return all([
-        model is not None,
-        encoder is not None,
-        vectorizer is not None
-    ])
-
-
-def allowed_file(filename):
-    """Validate uploaded image extension."""
-
-    return (
-        "." in filename
-        and filename.rsplit(".", 1)[1].lower()
-        in ALLOWED_EXTENSIONS
-    )
-
-
 def recommend_specialist(disease):
-    """Return a keyword-based specialist suggestion."""
 
     disease_lower = disease.lower()
 
@@ -1021,136 +785,40 @@ def recommend_specialist(disease):
     return "General Physician"
 
 
-def check_emergency(text):
-    """
-    Check for configured emergency keywords.
-
-    This is a limited keyword-based warning,
-    not a clinical triage system.
-    """
-
-    text_lower = text.lower()
-
-    return any(
-        keyword in text_lower
-        for keyword in EMERGENCY_KEYWORDS
-    )
-
-
-def parse_symptoms(user_input):
-    """
-    Normalize symptom text and detect known symptoms.
-
-    Returns:
-        clean_text
-        detected_symptoms
-    """
-
-    clean = re.sub(
-        r"[^a-zA-Z\s,]",
-        " ",
-        user_input.lower().strip()
-    )
-
-    clean = re.sub(
-        r"\s+",
-        " ",
-        clean
-    ).strip()
-
-    detected = []
-
-    for column in symptom_cols:
-
-        column_clean = (
-            column.replace("_", " ")
-            .lower()
-            .strip()
-        )
-
-        if column_clean in clean:
-
-            detected.append(
-                column.replace("_", " ").title()
-            )
-
-            continue
-
-        for alias in ALIASES.get(
-            column_clean,
-            []
-        ):
-
-            if alias in clean:
-
-                detected.append(
-                    column.replace("_", " ").title()
-                )
-
-                break
-
-    return clean, list(set(detected))
-
-
 # ================================================================
 # MODEL INFERENCE
 # ================================================================
 
-@torch.no_grad()
-def run_inference(
-    clean_text,
-    img_tensor,
-    top_k=3
-):
-    """
-    Execute TF-IDF, CNN, NLP, PEPA and classification.
-
-    Returns:
-        List of (disease_name, confidence_percentage).
-    """
+@torch.inference_mode()
+def run_inference(clean_text, img_tensor, top_k=3):
 
     if not is_model_ready():
         raise RuntimeError(
-            "Required model artifacts are unavailable."
+            "The trained model or required artifacts are unavailable."
         )
-
-    # TF-IDF representation
 
     tfidf_vector = vectorizer.transform(
         [clean_text]
     ).toarray().astype(np.float32)
 
-    text_tensor = torch.tensor(
-        tfidf_vector,
-        dtype=torch.float32
+    if tfidf_vector.shape[1] != model_config["tfidf_dim"]:
+        raise ValueError("Unexpected TF-IDF feature dimension.")
+
+    text_tensor = torch.from_numpy(
+        tfidf_vector
     ).to(device)
 
     image_tensor = img_tensor.to(device)
 
-    # Forward pass
+    logits = model(image_tensor, text_tensor)
 
-    logits = model(
-        image_tensor,
-        text_tensor
-    )
+    probabilities = torch.softmax(logits, dim=1)[0]
 
-    probabilities = torch.softmax(
-        logits,
-        dim=1
-    )[0]
+    k = min(top_k, probabilities.shape[0])
 
-    # Top-K predictions
-
-    k = min(
-        top_k,
-        probabilities.shape[0]
-    )
-
-    top_probabilities, top_indices = (
-        torch.topk(
-            probabilities,
-            k=k
-        )
+    top_probabilities, top_indices = torch.topk(
+        probabilities,
+        k=k
     )
 
     results = []
@@ -1165,14 +833,32 @@ def run_inference(
         )[0]
 
         results.append((
-            disease.title(),
-            round(
-                probability.item() * 100,
-                2
-            )
+            str(disease).title(),
+            round(float(probability.item()) * 100, 2)
         ))
 
     return results
+
+
+# ================================================================
+# TEMPLATE HELPERS
+# ================================================================
+
+def get_symptom_list():
+
+    return [
+        str(column).replace("_", " ").title()
+        for column in symptom_cols[:80]
+    ]
+
+
+def render_dashboard_error(message, status_code=400):
+
+    return render_template(
+        "index.html",
+        error=message,
+        symptom_list=get_symptom_list()
+    ), status_code
 
 
 # ================================================================
@@ -1181,130 +867,77 @@ def run_inference(
 
 @app.route("/")
 def home():
-    """Render the public landing page."""
 
     return render_template("landing.html")
 
 
 @app.route("/dashboard")
 def dashboard():
-    """Render the diagnosis workspace."""
-
-    chip_list = [
-        column.replace("_", " ").title()
-        for column in symptom_cols[:80]
-    ]
 
     if not is_model_ready():
 
-        return render_template(
-            "index.html",
-            error=(
-                "The model is not currently available. "
-                "Please check the model artifacts."
-            ),
-            symptom_list=chip_list
-        ), 503
+        return render_dashboard_error(
+            "The AI model is currently unavailable. "
+            "Please check the model artifacts.",
+            503
+        )
 
     return render_template(
         "index.html",
-        symptom_list=chip_list
+        symptom_list=get_symptom_list()
     )
 
 
 @app.route("/predict", methods=["GET", "POST"])
 def predict():
-    """Handle diagnosis form submission and inference."""
-
-    chip_list = [
-        column.replace("_", " ").title()
-        for column in symptom_cols[:80]
-    ]
-
-    # GET requests return to the dashboard.
 
     if request.method == "GET":
-
-        return redirect(
-            url_for("dashboard")
-        )
-
-    # Validate model availability.
+        return redirect(url_for("dashboard"))
 
     if not is_model_ready():
 
-        return render_template(
-            "index.html",
-            error=(
-                "Model not ready. "
-                "Please contact the administrator."
-            ),
-            symptom_list=chip_list
-        ), 503
-
-    # Read form data.
+        return render_dashboard_error(
+            "The model is not ready. Please contact the administrator.",
+            503
+        )
 
     user_input = request.form.get(
-        "symptoms",
-        ""
+        "symptoms", ""
     ).strip()
 
-    image_file = request.files.get(
-        "medical_image"
-    )
-
-    # Validate symptom description.
+    image_file = request.files.get("medical_image")
 
     if not user_input or len(user_input) < 3:
 
-        return render_template(
-            "index.html",
-            error=(
-                "Please describe your symptoms "
-                "in more detail."
-            ),
-            symptom_list=chip_list
-        ), 400
+        return render_dashboard_error(
+            "Please describe your symptoms in more detail."
+        )
 
-    # Parse symptoms.
+    if len(user_input) > 5000:
 
-    clean_text, detected = parse_symptoms(
-        user_input
-    )
+        return render_dashboard_error(
+            "The symptom description is too long. "
+            "Please use fewer than 5,000 characters."
+        )
 
-    log.info(
-        "Symptoms parsed: %s | Matched: %d",
-        user_input[:60],
-        len(detected)
-    )
-
-    # Initialize image input.
+    clean_text, detected = parse_symptoms(user_input)
 
     image_used = False
     image_name = None
-
     img_tensor = get_zero_image()
-
-    # Process uploaded image.
 
     if image_file and image_file.filename:
 
         if not allowed_file(image_file.filename):
 
-            return render_template(
-                "index.html",
-                error=(
-                    "Unsupported image format. "
-                    "Use JPG, JPEG, PNG, BMP or WEBP."
-                ),
-                symptom_list=chip_list
-            ), 400
+            return render_dashboard_error(
+                "Unsupported image format. "
+                "Use JPG, JPEG, PNG, BMP or WEBP."
+            )
 
         try:
 
-            img_tensor = preprocess_image(
-                image_file
-            )
+            img_tensor = preprocess_image(image_file)
 
             image_used = True
 
@@ -1312,23 +945,9 @@ def predict():
                 image_file.filename
             )
 
-            log.info(
-                "Image processed: %s",
-                image_name
-            )
+        except ValueError as error:
 
-        except ValueError:
-
-            return render_template(
-                "index.html",
-                error=(
-                    "The uploaded image could not be "
-                    "processed. Please try another image."
-                ),
-                symptom_list=chip_list
-            ), 400
-
-    # Execute model inference.
+            return render_dashboard_error(str(error))
 
     try:
 
@@ -1338,107 +957,79 @@ def predict():
             top_k=3
         )
 
-        log.info(
-            "Prediction: %s (%s%%) | Image used: %s",
-            top3[0][0],
-            top3[0][1],
-            image_used
-        )
+        if not top3:
+            raise RuntimeError("The model returned no predictions.")
 
     except Exception:
 
-        log.exception(
-            "Model inference failed."
+        log.exception("Prediction failed.")
+
+        return render_dashboard_error(
+            "Model analysis failed. Please try again.",
+            500
         )
 
-        return render_template(
-            "index.html",
-            error=(
-                "Model analysis failed. "
-                "Please try again."
-            ),
-            symptom_list=chip_list
-        ), 500
+    emergency = check_emergency(user_input)
 
-    # Post-processing.
+    specialist = recommend_specialist(top3[0][0])
 
-    is_emergency = check_emergency(
-        user_input
+    # Softmax values are model scores, not clinically
+    # calibrated probabilities.
+    confidence_level = "Uncalibrated model score"
+
+    log.info(
+        "Prediction completed. Top result: %s. Image used: %s",
+        top3[0][0],
+        image_used
     )
-
-    specialist = recommend_specialist(
-        top3[0][0]
-    )
-
-    top1_confidence = top3[0][1]
-
-    if top1_confidence >= 60:
-        confidence_level = "High"
-
-    elif top1_confidence >= 30:
-        confidence_level = "Moderate"
-
-    else:
-        confidence_level = "Low"
-
-    # Render results.
 
     return render_template(
         "result.html",
-
         top3=top3,
-
         specialist=specialist,
-
-        emergency=is_emergency,
-
+        emergency=emergency,
         detected_symptoms=detected,
-
         image_used=image_used,
-
         image_name=image_name,
-
         user_input=user_input,
-
         confidence_level=confidence_level,
-
-        num_diseases=(
-            len(encoder.classes_)
-            if encoder is not None
-            else 0
+        num_diseases=len(encoder.classes_),
+        medical_disclaimer=(
+            "This is an experimental AI demonstration, "
+            "not a medical diagnosis. Model scores are not "
+            "clinical probabilities. Consult a qualified "
+            "healthcare professional for medical advice."
         )
     )
 
 
+# ================================================================
+# HEALTH CHECK
+# ================================================================
+
 @app.route("/health")
 def health():
-    """Return model, artifact and device status."""
 
     gpu_info = {}
 
     if torch.cuda.is_available():
 
         gpu_info = {
-
             "gpu_name": torch.cuda.get_device_name(0),
-
-            "vram_total": (
-                f"{torch.cuda.get_device_properties(0).total_memory / 1e9:.1f} GB"
+            "vram_total_gb": round(
+                torch.cuda.get_device_properties(0).total_memory
+                / 1e9,
+                2
             ),
-
-            "vram_used": (
-                f"{torch.cuda.memory_allocated() / 1e9:.2f} GB"
+            "vram_allocated_gb": round(
+                torch.cuda.memory_allocated() / 1e9,
+                2
             )
-
         }
 
     status = {
 
-        "status": (
-            "ok"
-            if is_model_ready()
-            else "degraded"
-        ),
+        "status": "ok" if is_model_ready() else "degraded",
 
         "device": str(device),
 
@@ -1448,7 +1039,7 @@ def health():
 
         "vectorizer_loaded": vectorizer is not None,
 
-        "symptom_cols": len(symptom_cols),
+        "symptom_columns": len(symptom_cols),
 
         "disease_classes": (
             len(encoder.classes_)
@@ -1456,8 +1047,9 @@ def health():
             else 0
         ),
 
-        **gpu_info
+        "artifact_errors": artifact_errors,
 
+        **gpu_info
     }
 
     return jsonify(status), (
@@ -1471,48 +1063,28 @@ def health():
 
 @app.errorhandler(413)
 def file_too_large(error):
-    """Handle uploads exceeding the configured size."""
 
-    chip_list = [
-        column.replace("_", " ").title()
-        for column in symptom_cols[:80]
-    ]
-
-    return render_template(
-        "index.html",
-        error=(
-            f"Image too large. "
-            f"Maximum size is {MAX_FILE_SIZE_MB} MB."
-        ),
-        symptom_list=chip_list
-    ), 413
+    return render_dashboard_error(
+        f"Image too large. Maximum size is {MAX_FILE_SIZE_MB} MB.",
+        413
+    )
 
 
 @app.errorhandler(404)
 def not_found(error):
-    """Redirect unknown pages to the landing page."""
 
-    return redirect(
-        url_for("home")
-    )
+    return redirect(url_for("home"))
 
 
 @app.errorhandler(500)
 def server_error(error):
-    """Render a controlled server error page."""
 
-    chip_list = [
-        column.replace("_", " ").title()
-        for column in symptom_cols[:80]
-    ]
+    log.exception("Internal server error.")
 
     return render_template(
         "index.html",
-        error=(
-            "An internal error occurred. "
-            "Please try again."
-        ),
-        symptom_list=chip_list
+        error="An internal error occurred. Please try again.",
+        symptom_list=get_symptom_list()
     ), 500
 
 
@@ -1523,47 +1095,21 @@ def server_error(error):
 if __name__ == "__main__":
 
     log.info("=" * 58)
-
-    log.info(
-        "Medical Diagnose — Flask Server Starting"
-    )
-
+    log.info("Medical Diagnose — Flask Server Starting")
     log.info("=" * 58)
 
-    log.info(
-        "PyTorch version: %s",
-        torch.__version__
-    )
-
-    log.info(
-        "Inference device: %s",
-        device
-    )
-
-    log.info(
-        "Model ready: %s",
-        is_model_ready()
-    )
+    log.info("PyTorch version: %s", torch.__version__)
+    log.info("Inference device: %s", device)
+    log.info("Model ready: %s", is_model_ready())
 
     log.info(
         "Disease classes: %d",
-        len(encoder.classes_)
-        if encoder is not None
-        else 0
+        len(encoder.classes_) if encoder is not None else 0
     )
 
-    log.info(
-        "Symptom columns: %d",
-        len(symptom_cols)
-    )
-
-    log.info(
-        "Landing page: http://127.0.0.1:5000"
-    )
-
-    log.info(
-        "Dashboard: http://127.0.0.1:5000/dashboard"
-    )
+    log.info("Symptom columns: %d", len(symptom_cols))
+    log.info("Landing page: http://127.0.0.1:5000")
+    log.info("Dashboard: http://127.0.0.1:5000/dashboard")
 
     log.info("=" * 58)
 
