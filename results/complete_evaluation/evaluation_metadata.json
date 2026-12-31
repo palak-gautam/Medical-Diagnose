@@ -1,0 +1,29 @@
+{
+  "project": "Medical Diagnose",
+  "evaluation_date": "2026-12-31",
+  "evaluation_device": "cpu",
+  "batch_size": 32,
+  "test_manifest": "/content/Medical-Diagnose/data/splits/test_manifest.csv",
+  "test_manifest_sha256": "b1d51372023d9f61ce1f81459151783c9b946c9dba605ad473d46392d26ef41f",
+  "model_bundles": {
+    "respiratory": {
+      "filename": "respiratory_model_bundle.pt",
+      "sha256": "9eba00ead2fa887a63556ac46eaff4d8236e8ccf9230055bd9b45ad5177c7947",
+      "size_bytes": 10639435
+    },
+    "brain": {
+      "filename": "brain_model_bundle.pt",
+      "sha256": "2aaee60f2754dd6f6dafd89f698e02f1ea387ad86357623b6515f35cb7428fdf",
+      "size_bytes": 10637835
+    },
+    "skin": {
+      "filename": "skin_model_bundle.pt",
+      "sha256": "799d386caf9d92dc06dfa8ebe2edc575c3058c39adab430d362799c757d89d08",
+      "size_bytes": 10638347
+    }
+  },
+  "preprocessing": "RGB; Resize(256); CenterCrop(224); ToTensor; ImageNet normalization mean=[0.485,0.456,0.406], std=[0.229,0.224,0.225]",
+  "architecture": "MobileNetV3-Small feature extractor; 576-dimensional features; MLP classifier 576-128-64-classes",
+  "score_warning": "Softmax outputs are uncalibrated model scores, not clinically validated probabilities or diagnostic confidence.",
+  "clinical_validation": false
+}
