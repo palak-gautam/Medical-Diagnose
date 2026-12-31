@@ -1,419 +1,403 @@
 # Medical Diagnose
 
-### Multimodal Machine Learning System for Preliminary Disease Prediction
+### Image-Based Medical Classification — Experimental Demonstration
 
-> **Medical Diagnose** is a multimodal machine-learning research project that combines **symptom information and medical images** for preliminary disease prediction. It evaluates different modelling and fusion configurations through machine learning, deep learning, and controlled experimentation.
+Medical Diagnose is an experimental image-classification application that evaluates medical images using three independent deep-learning models:
 
----
+- Respiratory X-ray classification
+- Brain MRI classification
+- Skin-lesion classification
 
-## Research Snapshot
+Users select a task and upload an image. The corresponding model returns its highest-scoring predicted classes and associated model scores.
 
-|                             |                               |
-| --------------------------- | ----------------------------- |
-| **Project Type**            | Research / Machine Learning   |
-| **Research Area**           | Multimodal disease prediction |
-| **Input Modalities**        | Symptom text + medical images |
-| **Text Representation**     | TF-IDF                        |
-| **Image Model**             | EfficientNetB0                |
-| **Deep Learning Framework** | PyTorch                       |
-| **ML Baseline**             | Random Forest                 |
-| **Web Application**         | Flask                         |
-| **Best Evaluated Variant**  | A7                            |
-| **Top-1 Accuracy**          | **87.00%**                    |
-| **Top-3 Accuracy**          | **97.14%**                    |
-| **F1 Score**                | **0.8707**                    |
+**This is a research and educational prototype, not a clinically validated diagnostic system or medical device.**
 
 ---
 
-# 1. Overview
+## Project Overview
 
-Medical Diagnose combines **textual symptom information and medical images** within a multimodal prediction pipeline.
+| Component | Implementation |
+|---|---|
+| Application | Flask |
+| Deep-learning framework | PyTorch |
+| Image backbone | MobileNetV3-Small |
+| Feature dimension | 576 |
+| Classification head | 576 → 128 → 64 → classes |
+| Image input | RGB, 224 × 224 |
+| Image preprocessing | Resize, center crop, normalization |
+| Supported tasks | Respiratory, Brain MRI, Skin |
+| Model bundles | Three independent task-specific bundles |
 
-Each modality is processed separately before being incorporated into the modelling workflow. Multiple configurations are evaluated through a controlled **ablation study** to understand how individual components and fusion strategies affect performance.
+Each task has its own trained model and class mapping. The application does not combine these tasks into one classifier.
 
----
+## 1. System Architecture
 
-# 2. System Architecture
-
-The system accepts symptom information and an optional medical image:
+### Inference workflow
 
 ```text
-                    Patient Input
-                    /           \
-                   /             \
-          Symptom Information    Medical Image
-                  ↓                    ↓
-             NLP Pipeline       CNN Pipeline
-                  ↓                    ↓
-             Text Features       Image Features
-                   \                  /
-                    \                /
-                     ↓              ↓
-                    Multimodal
-                    Processing
-                         ↓
-                   Classification
-                         ↓
-                 Disease Prediction
+                 User
+                  |
+                  v
+          Select classification task
+                  |
+                  v
+             Upload image
+                  |
+                  v
+          Image validation
+                  |
+                  v
+       RGB image preprocessing
+                  |
+                  v
+       Resize to 256 × 256
+                  |
+                  v
+        Center crop 224 × 224
+                  |
+                  v
+        ImageNet normalization
+                  |
+                  v
+       Select task-specific model
+           /       |       \
+          /        |        \
+         v         v         v
+    Respiratory   Brain     Skin
+      model        model    model
+         \         |        /
+          \        |       /
+           v       v      v
+          Feature extraction
+                  |
+                  v
+          Classification head
+                  |
+                  v
+           Softmax model scores
+                  |
+                  v
+          Top predictions
+                  |
+                  v
+          Results interface
 ```
 
-### Multimodal Processing
+### Model architecture
 
-```text
-Symptom Text
-     ↓
-Text Preprocessing
-     ↓
-TF-IDF Representation
-     ↓
-Text Features
-                    \
-                     → Multimodal Model → Classifier → Prediction
-                    /
-Medical Image
-     ↓
-Image Preprocessing
-     ↓
-EfficientNetB0
-     ↓
-Image Features
-```
+Each model uses a MobileNetV3-Small feature extractor and a task-specific multilayer perceptron classifier.
 
----
+| Layer | Configuration |
+|---|---|
+| Feature extractor | MobileNetV3-Small |
+| Feature output | 576 dimensions |
+| Hidden layer 1 | 128 neurons + ReLU |
+| Dropout 1 | 0.30 |
+| Hidden layer 2 | 64 neurons + ReLU |
+| Dropout 2 | 0.20 |
+| Output layer | Number of classes for the selected task |
+| Output | Softmax scores |
 
-# 3. Methodology
+The feature extractor uses ImageNet-pretrained weights and is frozen in the described model configuration. The task-specific classification head produces the class scores.
 
-## 3.1 Text Processing
+### Image preprocessing
 
-Symptom information is converted into numerical features using **TF-IDF (Term Frequency–Inverse Document Frequency)**.
+All three task pipelines use the same inference preprocessing:
 
-```text
-Symptom Description
-        ↓
-Text Preprocessing
-        ↓
-TF-IDF Vectorization
-        ↓
-Numerical Feature Representation
-        ↓
-NLP Component
-```
+1. Convert the image to RGB.
+2. Resize to 256 pixels.
+3. Apply a 224 × 224 center crop.
+4. Convert the image to a tensor.
+5. Normalize using ImageNet channel statistics.
 
-## 3.2 Image Processing
+Mean: `[0.485, 0.456, 0.406]`
 
-Medical images are processed using **EfficientNetB0**, a CNN architecture with ImageNet-pretrained weights.
-
-```text
-Medical Image
-      ↓
-Image Preprocessing
-      ↓
-EfficientNetB0
-      ↓
-Visual Feature Extraction
-      ↓
-Image Representation
-```
-
-The resulting text and image representations are used within the multimodal modelling pipeline.
+Standard deviation: `[0.229, 0.224, 0.225]`
 
 ---
 
-# 4. PEPA — Performance Evaluation Process Algebra
+## 2. Classification Tasks and Datasets
 
-**PEPA stands for Performance Evaluation Process Algebra.**
+The project currently covers three independently trained classification tasks.
 
-PEPA is a formal language and mathematical framework for modelling and analysing systems composed of multiple interacting components. It was developed for performance analysis and has also been adapted to biological systems, where interacting biochemical processes can be represented and studied over time.
+### A. Respiratory X-ray
 
-### Why PEPA Is Relevant
+**Dataset source:** [COVID-19 Radiography Database — Kaggle](https://www.kaggle.com/datasets/tawsifurrahman/covid19-radiography-database)
 
-Complex biological systems involve multiple interacting components whose behaviour can evolve over time. Process algebra provides a formal way to represent:
+Classes:
 
-* interacting components
-* system states
-* state transitions
-* component cooperation
-* system-level behaviour
-* temporal evolution
+- COVID
+- Lung_Opacity
+- Normal
+- Viral Pneumonia
 
-```text
-                    Complex System
-                         │
-              ┌──────────┴──────────┐
-              ↓                     ↓
-         Component A           Component B
-              │                     │
-              └────── Interaction ──┘
-                         ↓
-                 System Behaviour
-                         ↓
-                  Model / Analysis
-```
+Prepared image manifest: 21,165 records.
 
-Within Medical Diagnose, PEPA is considered as part of the project's broader approach to modelling complex interacting systems.
+### B. Brain MRI
 
----
+**Dataset source:** [Brain Tumor MRI Dataset — Kaggle](https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset)
 
-# 5. Experimental Design
+Classes:
 
-The project evaluates multiple modelling configurations through an **ablation study** to measure the contribution of different components.
+- glioma
+- meningioma
+- notumor
+- pituitary
 
-| Variant | Configuration                    |
-| ------- | -------------------------------- |
-| **A1**  | Random Forest baseline           |
-| **A2**  | CNN encoder only                 |
-| **A3**  | NLP encoder only                 |
-| **A4**  | CNN + NLP concatenation          |
-| **A5**  | CNN + NLP mean fusion            |
-| **A6**  | CNN + NLP + PEPA without dropout |
-| **A7**  | CNN + NLP + PEPA with dropout    |
+Prepared image manifest: 7,200 records.
 
-This comparison covers individual modalities, conventional multimodal approaches, and the proposed configuration.
+### C. Skin Lesions
 
----
+**Dataset source:** [Skin Cancer MNIST: HAM10000 — Kaggle](https://www.kaggle.com/datasets/kmader/skin-cancer-mnist-ham10000)
 
-# 6. Ablation Study
+Classes:
 
-| Variant | Configuration                | Top-1 Accuracy | Top-3 Accuracy |   F1 Score |
-| ------- | ---------------------------- | -------------: | -------------: | ---------: |
-| A1      | Random Forest baseline       |         80.31% |         92.98% |     0.8116 |
-| A2      | CNN encoder only             |         67.80% |         86.30% |     0.6544 |
-| A3      | NLP encoder only             |         85.27% |         96.50% |     0.8546 |
-| A4      | CNN + NLP concatenation      |         86.70% |         96.81% |     0.8677 |
-| A5      | CNN + NLP mean fusion        |         86.75% |         96.98% |     0.8691 |
-| A6      | CNN + NLP + PEPA, no dropout |         86.95% |         97.14% |     0.8696 |
-| **A7**  | **CNN + NLP + PEPA**         |     **87.00%** |     **97.14%** | **0.8707** |
+- akiec
+- bcc
+- bkl
+- df
+- mel
+- nv
+- vasc
 
-### Experimental Observation
+Prepared image manifest: 10,015 records.
 
-The reported experiments show that:
+### Dataset preparation summary
 
-* NLP-only modelling outperformed CNN-only modelling in this evaluation.
-* Multimodal configurations improved over the individual CNN configuration.
-* PEPA-based configurations produced the highest reported F1 scores.
-* A7 achieved **87.00% Top-1 accuracy, 97.14% Top-3 accuracy, and 0.8707 F1**.
+| Dataset | Prepared image records | Held-out test records |
+|---|---:|---:|
+| Respiratory | 21,165 | 3,167 |
+| Brain MRI | 7,200 | 1,584 |
+| Skin lesions | 10,015 | 2,008 |
+| **Total** | **38,380** | **6,759** |
 
-These results reflect the project's experimental setup and do not represent clinical validation.
+The prepared image counts describe the project manifest; the test counts describe the held-out evaluation subset. They are not interchangeable.
+
+The project includes image auditing, duplicate checks and dataset manifests. Dataset source labels are retained for supervised classification.
 
 ---
 
-# 7. Results
+## 3. Results and Evaluation
 
-## Proposed Configuration — A7
+**Evaluation date:** 31 December 2026
 
-| Metric             |     Result |
-| ------------------ | ---------: |
-| **Top-1 Accuracy** | **87.00%** |
-| **Top-3 Accuracy** | **97.14%** |
-| **F1 Score**       | **0.8707** |
+All 6,759 records in the selected held-out test manifest were evaluated successfully.
 
-### Top-1 Accuracy Comparison
+| Task | Test images | Accuracy | Balanced accuracy | Macro F1 | Top-3 accuracy |
+|---|---:|---:|---:|---:|---:|
+| Respiratory | 3,167 | 90.81% | 91.46% | 91.79% | 100.00% |
+| Brain MRI | 1,584 | 92.11% | 91.96% | 91.83% | 98.11% |
+| Skin | 2,008 | 68.92% | 62.17% | 54.67% | 93.87% |
 
-```text
-A1  Random Forest             80.31%
-A2  CNN only                  67.80%
-A3  NLP only                  85.27%
-A4  CNN + NLP                 86.70%
-A5  Mean Fusion               86.75%
-A6  PEPA, no dropout          86.95%
-A7  PEPA                      87.00%
-```
+### Evaluation coverage
+
+| Evaluation item | Result |
+|---|---:|
+| Expected test images | 6,759 |
+| Successfully evaluated | 6,759 |
+| Overall test-manifest coverage | 100% |
+| Classification tasks | 3 |
+
+Coverage means that every record in the selected test manifest was processed. It does not mean that every possible medical condition or real-world image is supported.
+
+### Complete evaluation report
+
+- [Complete human-readable evaluation report](results/complete_evaluation/evaluation_report.md)
+- [Complete evaluation package documentation](results/complete_evaluation/README.md)
+- [Project summary — JSON](results/complete_evaluation/project_summary.json)
+- [Project summary — CSV](results/complete_evaluation/project_summary.csv)
+- [Evaluation metadata and reproducibility information](results/complete_evaluation/evaluation_metadata.json)
+
+### Respiratory model report
+
+- [Task metrics](results/complete_evaluation/respiratory/metrics.json)
+- [Classification report](results/complete_evaluation/respiratory/classification_report.json)
+- [Per-class precision, recall and F1](results/complete_evaluation/respiratory/per_class_metrics.csv)
+- [Confusion matrix — PNG](results/complete_evaluation/respiratory/confusion_matrix.png)
+- [Confusion matrix — CSV](results/complete_evaluation/respiratory/confusion_matrix.csv)
+- [ROC curves](results/complete_evaluation/respiratory/roc_curves.png)
+- [Precision-recall curves](results/complete_evaluation/respiratory/precision_recall_curves.png)
+- [Reliability diagram](results/complete_evaluation/respiratory/reliability_diagram.png)
+
+### Brain MRI model report
+
+- [Task metrics](results/complete_evaluation/brain/metrics.json)
+- [Classification report](results/complete_evaluation/brain/classification_report.json)
+- [Per-class precision, recall and F1](results/complete_evaluation/brain/per_class_metrics.csv)
+- [Confusion matrix — PNG](results/complete_evaluation/brain/confusion_matrix.png)
+- [Confusion matrix — CSV](results/complete_evaluation/brain/confusion_matrix.csv)
+- [ROC curves](results/complete_evaluation/brain/roc_curves.png)
+- [Precision-recall curves](results/complete_evaluation/brain/precision_recall_curves.png)
+- [Reliability diagram](results/complete_evaluation/brain/reliability_diagram.png)
+
+### Skin-lesion model report
+
+- [Task metrics](results/complete_evaluation/skin/metrics.json)
+- [Classification report](results/complete_evaluation/skin/classification_report.json)
+- [Per-class precision, recall and F1](results/complete_evaluation/skin/per_class_metrics.csv)
+- [Confusion matrix — PNG](results/complete_evaluation/skin/confusion_matrix.png)
+- [Confusion matrix — CSV](results/complete_evaluation/skin/confusion_matrix.csv)
+- [ROC curves](results/complete_evaluation/skin/roc_curves.png)
+- [Precision-recall curves](results/complete_evaluation/skin/precision_recall_curves.png)
+- [Reliability diagram](results/complete_evaluation/skin/reliability_diagram.png)
+
+### Individual test predictions
+
+The evaluation package also preserves the individual test outputs:
+
+- [All task predictions](results/complete_evaluation/predictions/all_datasets_predictions_full.csv)
+- [Respiratory predictions](results/complete_evaluation/predictions/respiratory_predictions_full.csv)
+- [Brain MRI predictions](results/complete_evaluation/predictions/brain_predictions_full.csv)
+- [Skin predictions](results/complete_evaluation/predictions/skin_predictions_full.csv)
+
+These records include the true label, predicted label, top-ranked classes and their model scores.
+
+### Interpreting the results
+
+Respiratory and brain MRI achieved higher aggregate test performance than the skin-lesion classifier.
+
+The skin task has substantial class imbalance, and its macro F1 is notably lower than its weighted F1. Performance therefore varies considerably between lesion categories.
+
+The brain MRI classifier also has lower recall for glioma than for the other brain classes. These class-level differences are documented in the detailed reports.
+
+The project-level averages are descriptive summaries across three different classification tasks. They do not represent the performance of a single combined classifier.
 
 ---
 
-# 8. Dataset Composition
-
-The project uses publicly available datasets containing symptom information and medical images.
-
-## Text Datasets
-
-| Dataset                  | Source             |      Rows | Diseases |
-| ------------------------ | ------------------ | --------: | -------: |
-| DDXPlus                  | Figshare / Mila AI | 1,307,508 |       49 |
-| Disease-Symptom Severity | Kaggle             |     4,920 |       41 |
-| Patient Symptom Profile  | Kaggle             |   250,000 |       14 |
-| Symptoms to Diseases     | Kaggle             |  Variable |      713 |
-
-## Image Datasets
-
-| Category            | Dataset Group                                      | Images / Volumes |
-| ------------------- | -------------------------------------------------- | ---------------: |
-| Chest & Respiratory | COVID-19 Radiography, NIH Chest X-ray 14, Chest CT |          134,285 |
-| Neurological        | Brain Tumor MRI, Alzheimer MRI, Brain Stroke CT    |           15,923 |
-| Skin                | ISIC 2019, HAM10000, DermNet, Skin Disease         |           67,846 |
-| Eye                 | Eye Disease Classification, Retinal OCT            |           88,712 |
-| Heart               | ECG Heartbeat                                      |          109,446 |
-| Throat              | Thyroid Ultrasound                                 |              637 |
-| Bone & Joint        | Knee Osteoarthritis, MURA Bone X-ray               |           50,681 |
-| Abdominal           | Liver CT Scan                                      |      131 volumes |
-| Kidney              | Kidney CT Scan                                     |           12,446 |
-| Infection           | Malaria Cell Images                                |           27,558 |
-
----
-
-# 9. Project Structure
+## 4. Repository Structure
 
 ```text
 Medical-Diagnose/
 │
 ├── README.md
 ├── requirements.txt
-├── .gitignore
-│
-├── dataset/
-│   ├── raw/
-│   │   ├── text/
-│   │   └── images/
-│   └── cleaned/
-│       ├── text/
-│       └── images/
-│
-├── notebooks/
-│   ├── clean_text_datasets.ipynb
-│   ├── clean_image_datasets.ipynb
-│   ├── nlp_encoder.ipynb
-│   ├── cnn_encoder.ipynb
-│   ├── pepa_module.ipynb
-│   ├── pipeline.ipynb
-│   ├── train.ipynb
-│   └── evaluate.ipynb
 │
 ├── artifacts/
-│   ├── model_best.pth
-│   ├── model_config.pkl
-│   ├── encoder.pkl
-│   ├── vectorizer.pkl
-│   └── symptom_cols.pkl
+│   └── models/
+│       ├── respiratory_model_bundle.pt
+│       ├── brain_model_bundle.pt
+│       └── skin_model_bundle.pt
+│
+├── data/
+│   └── splits/
+│       └── test_manifest.csv
+│
+├── notebooks/
 │
 ├── results/
-│   ├── ablation_results.csv
-│   └── figures/
+│   └── complete_evaluation/
+│       ├── README.md
+│       ├── evaluation_report.md
+│       ├── evaluation_metadata.json
+│       ├── project_summary.json
+│       ├── project_summary.csv
+│       ├── respiratory/
+│       ├── brain/
+│       ├── skin/
+│       └── predictions/
 │
 └── webapp/
     ├── app.py
     ├── templates/
     └── static/
+        ├── css/
+        └── js/
 ```
 
 ---
 
-# 10. Web Application
+## 5. Setup and Execution
 
-The trained model is integrated into a **Flask web application**, connecting the research pipeline with a user-facing inference workflow.
+### Requirements
 
-```text
-User Input
-    ↓
-Flask Application
-    ↓
-Symptom + Image Processing
-    ↓
-Feature Extraction
-    ↓
-Trained Model
-    ↓
-Disease Prediction
-    ↓
-Result Interface
-```
+- Python 3.10 or compatible environment
+- PyTorch
+- torchvision
+- Flask
+- NumPy
+- Pandas
+- Pillow
+- scikit-learn
 
-This provides an end-to-end demonstration from patient input to model inference.
-
----
-
-# 11. Reproducibility
-
-Install the project dependencies:
+Install project dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-For the CUDA-enabled PyTorch environment:
+If PyTorch or torchvision is not installed in the environment, install compatible versions for the available CPU or CUDA configuration.
+
+### Dataset setup
+
+The original datasets are hosted independently on Kaggle. Download the three datasets from their respective source pages and make them available to the dataset preparation and evaluation workflow.
+
+The prepared manifest records image identifiers, labels, dataset information and paths. Ensure that the source image directories are available and that the manifest paths resolve before running evaluation.
+
+### Run the web application
+
+From the repository root:
 
 ```bash
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+python webapp/app.py
 ```
 
-Verify GPU availability:
+Open the local Flask address printed by the application.
 
-```python
-import torch
+The application provides separate image-upload workflows for respiratory X-ray, brain MRI and skin-lesion classification.
 
-print(torch.cuda.is_available())
-
-if torch.cuda.is_available():
-    print(torch.cuda.get_device_name(0))
-```
-
-Run the preprocessing, training, and evaluation notebooks according to the repository workflow.
-
-Launch the Flask application:
-
-```bash
-cd webapp
-python app.py
-```
+Model bundle files must be present in `artifacts/models/` for inference.
 
 ---
 
-# 12. Limitations
+## 6. Limitations and Responsible Use
 
-Medical Diagnose is a **research and educational machine-learning prototype**, not a clinically validated diagnostic system.
+Medical Diagnose is an experimental research and educational prototype.
 
-* Public datasets may not represent real-world clinical populations.
-* Dataset quality and label consistency can affect performance.
-* Results depend on the experimental dataset and evaluation setup.
-* Independent external validation would be required for clinical interpretation.
-* The system should not be used for real-world medical decision-making.
+- It is not clinically validated and is not a medical device.
+- It must not be used for diagnosis, treatment selection, triage or other real-world medical decisions.
+- Test performance on public datasets does not establish clinical safety or generalization to hospitals, scanners, populations or image acquisition conditions not represented in those datasets.
+- Dataset imbalance and label quality affect the reported metrics.
+- Skin-lesion classification has weaker macro-level performance than the other two tasks.
+- Glioma recall is lower than the recall of the other brain MRI classes.
+- Softmax outputs are uncalibrated model scores. They must not be interpreted as calibrated probabilities or clinical confidence.
+- The three task-specific models have separate label spaces and cannot be treated as one unified disease classifier.
+- Independent external validation, clinical review, broader datasets and further model evaluation would be necessary before any clinical application could be considered.
 
----
-
-# 13. Future Research
-
-* Explainable AI for model predictions
-* More advanced NLP representations
-* Multilingual symptom understanding
-* Additional and more diverse datasets
-* Improved multimodal modelling
-* Process-algebraic modelling of complex biological interactions
-* Mobile deployment
-* Independent external evaluation
+Predictions should never replace assessment by a qualified healthcare professional.
 
 ---
 
-# 14. Technology Stack
+## 7. Technology Stack
 
-| Area                 | Technologies                                  |
-| -------------------- | --------------------------------------------- |
-| **Deep Learning**    | PyTorch                                       |
-| **Computer Vision**  | EfficientNetB0 · torchvision · Pillow         |
-| **NLP**              | TF-IDF                                        |
-| **Machine Learning** | scikit-learn · Random Forest                  |
-| **Formal Modelling** | PEPA — Performance Evaluation Process Algebra |
-| **Web**              | Flask                                         |
-| **Data Processing**  | Pandas · NumPy                                |
-| **Experimentation**  | Jupyter Notebook                              |
-| **Acceleration**     | CUDA                                          |
-
----
-
-# 15. Medical Disclaimer
-
-> **Medical Diagnose is a research and educational prototype.**
->
-> It is not a medical device and should not be used as a substitute for professional medical diagnosis, treatment, or clinical decision-making.
->
-> Predictions generated by the system should not be interpreted as medical advice. Real-world medical decisions should be made by qualified healthcare professionals.
+| Area | Technology |
+|---|---|
+| Deep learning | PyTorch |
+| Image models | MobileNetV3-Small |
+| Computer vision | torchvision, Pillow |
+| Data processing | NumPy, Pandas |
+| Evaluation | scikit-learn |
+| Visualisation | Matplotlib |
+| Web application | Flask |
+| Development | Python, Jupyter / Google Colab |
+| Version control | Git and GitHub |
 
 ---
 
-## Research Perspective
+## 8. Project Status
 
-Medical Diagnose combines **machine learning, deep learning, multimodal data, and formal system modelling** within one research project.
+The current implementation includes:
 
-The project evaluates how heterogeneous medical information can be incorporated into disease prediction while using **Performance Evaluation Process Algebra (PEPA)** as a formal modelling perspective for complex interacting systems.
+- Three task-specific image-classification models.
+- Flask-based image inference workflows.
+- A redesigned web interface.
+- Held-out test evaluation across 6,759 images.
+- Per-task classification reports and diagnostic plots.
+- Saved individual predictions and project-level evaluation artifacts.
 
-A controlled **ablation study** provides experimental evidence for comparing the evaluated modelling configurations.
+Further work includes end-to-end application testing, reproducibility checks, model and dataset auditing, and final presentation improvements.
 
-The project therefore combines **implementation, experimentation, and formal modelling** rather than presenting only a conventional ML application.
+---
+
+## Medical Disclaimer
+
+Medical Diagnose is provided strictly for research, educational and demonstration purposes. It is not intended to diagnose, prevent, monitor or treat any disease. Do not use its outputs to make medical decisions. Consult qualified healthcare professionals for medical concerns.
