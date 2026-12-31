@@ -1,805 +1,715 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#07111f">
-  <meta name="description" content="Medical Diagnose — an experimental multimodal AI research demonstration using symptom text and medical image processing.">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#07111f">
+    <meta name="description" content="Medical Diagnose — experimental image classification across respiratory, brain MRI and skin image datasets.">
 
-  <title>Medical Diagnose | Multimodal AI</title>
+    <title>Medical Diagnose | Image Analysis</title>
 
-  <link
-    rel="stylesheet"
-    href="{{ url_for('static', filename='style.css') }}"
-  >
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-  <link
-    href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-    rel="stylesheet"
-  >
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+          rel="stylesheet">
 
-  <script
-    src="{{ url_for('static', filename='js/main.js') }}"
-    defer
-  ></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
 </head>
 
 <body>
 
-  <!-- =====================================================
-       HEADER
-  ====================================================== -->
-
-  <header class="site-header">
+<header class="site-header">
     <div class="header-inner">
 
-      <a href="{{ url_for('dashboard') }}" class="logo"
-         aria-label="Medical Diagnose home">
+        <a href="{{ url_for('dashboard') }}" class="logo"
+           aria-label="Medical Diagnose home">
 
-        <span class="logo-icon" aria-hidden="true">⚕</span>
+            <span class="logo-icon" aria-hidden="true">⚕</span>
 
-        <span class="logo-text">
-          MedAI <span class="logo-accent">Diagnose</span>
-        </span>
+            <span class="logo-text">
+                MedAI <span class="logo-accent">Diagnose</span>
+            </span>
+        </a>
 
-      </a>
-
-      <nav class="header-nav" aria-label="Main navigation">
-        <span class="nav-badge">CNN + NLP + PEPA</span>
-      </nav>
+        <nav class="header-nav" aria-label="Main navigation">
+            <span class="nav-badge">IMAGE CLASSIFICATION SYSTEM</span>
+        </nav>
 
     </div>
-  </header>
+</header>
 
 
-  <!-- =====================================================
-       HERO SECTION
-  ====================================================== -->
-
-  <section class="hero">
+<!-- HERO -->
+<section class="hero">
 
     <div class="hero-glow" aria-hidden="true"></div>
 
     <div class="hero-inner">
 
-      <div class="hero-tag">
-        MULTIMODAL MEDICAL AI
-        <span aria-hidden="true">·</span>
-        297 OUTPUT CLASSES
-        <span aria-hidden="true">·</span>
-        RESEARCH PROTOTYPE
-      </div>
+        <!-- ORBITAL VISUAL -->
+        <div class="orbital-stage" aria-hidden="true">
 
+            <div class="orbital-glow"></div>
 
-      <!-- ORBITAL VISUAL -->
+            <div class="orbital-sphere">
+                <div class="sphere-core"></div>
+                <div class="sphere-highlight"></div>
+            </div>
 
-      <div class="orbital-stage" aria-hidden="true">
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="orbit orbit-three"></div>
 
-        <div class="orbital-glow"></div>
-
-        <div class="orbital-sphere">
-          <div class="sphere-core"></div>
-          <div class="sphere-highlight"></div>
-        </div>
-
-        <div class="orbit orbit-one"></div>
-        <div class="orbit orbit-two"></div>
-        <div class="orbit orbit-three"></div>
-
-        <div class="orbital-label">
-          <span class="orbital-indicator"></span>
-          MULTIMODAL AI SYSTEM
-        </div>
-
-      </div>
-
-
-      <!-- HERO CONTENT -->
-
-      <div class="hero-copy">
-
-        <div class="hero-eyebrow">
-          INTELLIGENT MEDICAL DATA ANALYSIS
-        </div>
-
-        <h1 class="hero-title">
-          Understand the signals.
-          <br>
-          <span class="hero-accent">
-            Explore the evidence.
-          </span>
-        </h1>
-
-        <p class="hero-sub">
-          An experimental multimodal AI research platform
-          combining symptom-text processing and medical image
-          analysis through Patient-Evidence-Prior Attention
-          (PEPA) fusion.
-        </p>
-
-
-        <!-- MODEL METRICS -->
-
-        <div class="hero-stats">
-
-          <div class="hstat">
-            <span class="hstat-val">
-              {% if top1_accuracy is defined and top1_accuracy not in [none, ''] %}
-                {{ top1_accuracy }}{% if top1_accuracy is number %}%{% endif %}
-              {% else %}
-                —
-              {% endif %}
-            </span>
-
-            <span class="hstat-lbl">
-              Top-1 Model Accuracy
-            </span>
-          </div>
-
-          <div class="hstat-sep"></div>
-
-          <div class="hstat">
-            <span class="hstat-val">
-              {% if top3_accuracy is defined and top3_accuracy not in [none, ''] %}
-                {{ top3_accuracy }}{% if top3_accuracy is number %}%{% endif %}
-              {% else %}
-                —
-              {% endif %}
-            </span>
-
-            <span class="hstat-lbl">
-              Top-3 Model Accuracy
-            </span>
-          </div>
-
-          <div class="hstat-sep"></div>
-
-          <div class="hstat">
-            <span class="hstat-val">297</span>
-            <span class="hstat-lbl">Output Classes</span>
-          </div>
+            <div class="orbital-label">
+                <span class="orbital-indicator"></span>
+                THREE SPECIALIZED MODELS
+            </div>
 
         </div>
 
-        <p class="metrics-note">
-          Evaluation metrics describe model performance on an
-          evaluation dataset. They are not individual patient
-          diagnostic probabilities.
-        </p>
 
-      </div>
+        <!-- HERO CONTENT -->
+        <div class="hero-copy">
+
+            <div class="hero-tag">
+                EXPERIMENTAL IMAGE ANALYSIS
+                <span aria-hidden="true">·</span>
+                THREE MODEL TASKS
+                <span aria-hidden="true">·</span>
+                RESEARCH PROTOTYPE
+            </div>
+
+            <div class="hero-eyebrow">
+                MEDICAL IMAGE CLASSIFICATION
+            </div>
+
+            <h1 class="hero-title">
+                Explore the image.
+                <br>
+                <span class="hero-accent">
+                    Examine the output.
+                </span>
+            </h1>
+
+            <p class="hero-sub">
+                An experimental image classification platform
+                featuring separate models for respiratory images,
+                brain MRI scans and skin lesion images.
+            </p>
+
+            <div class="hero-stats">
+
+                <div class="hstat">
+                    <span class="hstat-val">03</span>
+                    <span class="hstat-lbl">Specialized Models</span>
+                </div>
+
+                <div class="hstat-sep"></div>
+
+                <div class="hstat">
+                    <span class="hstat-val">576</span>
+                    <span class="hstat-lbl">Image Features</span>
+                </div>
+
+                <div class="hstat-sep"></div>
+
+                <div class="hstat">
+                    <span class="hstat-val">Top 3</span>
+                    <span class="hstat-lbl">Ranked Outputs</span>
+                </div>
+
+            </div>
+
+            <p class="metrics-note">
+                Each task uses its own trained classification model.
+                Outputs are experimental model scores, not clinical
+                diagnoses or calibrated probabilities.
+            </p>
+
+        </div>
 
     </div>
+</section>
 
-  </section>
 
-
-  <!-- =====================================================
-       MAIN APPLICATION
-  ====================================================== -->
-
-  <main class="page-body">
+<!-- MAIN APPLICATION -->
+<main class="page-body">
 
     <div class="form-wrap">
 
-      <div class="section-intro">
+        <div class="section-intro">
 
-        <div class="section-kicker">
-          <span class="section-kicker-dot"></span>
-          ANALYSIS WORKSPACE
-        </div>
-
-        <h2 class="section-heading">
-          Start an analysis
-        </h2>
-
-        <p class="section-description">
-          Enter symptom information and optionally provide
-          a medical image for experimental model processing.
-        </p>
-
-      </div>
-
-
-      <!-- =================================================
-           MODEL STATUS
-      ================================================== -->
-
-      {% if model_ready is defined and model_ready %}
-
-        <div class="model-status model-status-ready" role="status">
-          <span class="orbital-indicator"></span>
-          Model artifacts loaded
-        </div>
-
-      {% else %}
-
-        <div class="alert-error" role="status">
-          <span aria-hidden="true">⚠</span>
-
-          Model artifacts are not currently ready.
-          Check the required files in the artifacts directory
-          before attempting an analysis.
-        </div>
-
-      {% endif %}
-
-
-      <!-- =================================================
-           ERROR MESSAGE
-      ================================================== -->
-
-      {% if error %}
-
-        <div class="alert-error" role="alert">
-          <span aria-hidden="true">⚠</span>
-          {{ error }}
-        </div>
-
-      {% endif %}
-
-
-      <!-- =================================================
-           ARTIFACT WARNING
-      ================================================== -->
-
-      {% if artifact_errors %}
-
-        <div class="alert-error" role="status">
-          <strong>Artifact loading information:</strong>
-
-          <p>
-            One or more model resources could not be loaded.
-            Review the server-side application logs for details.
-          </p>
-        </div>
-
-      {% endif %}
-
-
-      <!-- =================================================
-           ANALYSIS FORM
-      ================================================== -->
-
-      <form
-        id="diagnoseForm"
-        action="{{ url_for('predict') }}"
-        method="POST"
-        enctype="multipart/form-data"
-        autocomplete="off"
-      >
-
-
-        <!-- STEP 01: SYMPTOMS -->
-
-        <section class="card">
-
-          <div class="card-header">
-
-            <span class="step-num">01</span>
-
-            <div>
-              <div class="card-title">
-                Symptom information
-              </div>
-
-              <div class="card-hint">
-                Describe the symptoms using your own words.
-              </div>
+            <div class="section-kicker">
+                <span class="section-kicker-dot"></span>
+                ANALYSIS WORKSPACE
             </div>
 
-          </div>
+            <h2 class="section-heading">
+                Start an image analysis
+            </h2>
 
-
-          <label for="symptoms" class="field-label">
-            Symptom description
-          </label>
-
-          <textarea
-            id="symptoms"
-            name="symptoms"
-            class="symptom-textarea"
-            placeholder="Example: I have experienced fever and dry cough for five days, along with fatigue..."
-            rows="5"
-            required
-            maxlength="5000"
-            aria-describedby="symptoms-help"
-          ></textarea>
-
-          <div class="field-footer" id="symptoms-help">
-            <span>
-              Enter the available symptom information clearly.
-            </span>
-          </div>
-
-
-          <!-- QUICK ADD SYMPTOMS -->
-
-          <div class="chips-label">
-            QUICK-ADD SYMPTOMS
-          </div>
-
-          <div class="chips-row" id="chipsGrid">
-
-            {% for symptom in symptom_list %}
-
-              <button
-                type="button"
-                class="chip"
-                data-symptom="{{ symptom }}"
-                aria-label="Add {{ symptom }}"
-              >
-                {{ symptom }}
-              </button>
-
-            {% endfor %}
-
-          </div>
-
-        </section>
-
-
-        <!-- STEP 02: MEDICAL IMAGE -->
-
-        <section class="card">
-
-          <div class="card-header">
-
-            <span class="step-num">02</span>
-
-            <div>
-
-              <div class="card-title">
-                Medical image
-                <span class="opt-tag">OPTIONAL</span>
-              </div>
-
-              <div class="card-hint">
-                Supply an image for the CNN processing branch.
-              </div>
-
-            </div>
-
-          </div>
-
-
-          <label class="field-label" for="imageInput">
-            Upload an image
-          </label>
-
-
-          <div class="drop-zone" id="dropZone">
-
-            <input
-              type="file"
-              id="imageInput"
-              name="medical_image"
-              accept=".jpg,.jpeg,.png,.bmp,.webp"
-              class="file-input-hidden"
-              aria-label="Choose a medical image"
-            >
-
-
-            <!-- EMPTY UPLOAD STATE -->
-
-            <div id="dropIdle" class="drop-idle">
-
-              <div class="drop-icon" aria-hidden="true">
-                🩻
-              </div>
-
-              <div class="drop-text">
-                Add a medical image
-              </div>
-
-              <div class="drop-sub">
-                Drag and drop or
-
-                <label class="drop-browse" id="dropBrowse"
-                       for="imageInput">
-                  browse files
-                </label>
-              </div>
-
-              <div class="drop-formats">
-                JPG · JPEG · PNG · BMP · WEBP
-                <span aria-hidden="true">|</span>
-                MAX 16 MB
-              </div>
-
-            </div>
-
-
-            <!-- IMAGE PREVIEW STATE -->
-
-            <div
-              id="dropPreview"
-              class="drop-preview"
-              style="display:none;"
-            >
-
-              <img
-                id="previewImg"
-                src=""
-                alt="Preview of selected medical image"
-                class="preview-image"
-              >
-
-              <div class="preview-meta">
-
-                <span
-                  id="previewName"
-                  class="preview-filename"
-                ></span>
-
-                <button
-                  type="button"
-                  class="remove-img-btn"
-                  id="removeBtn"
-                >
-                  ✕ Remove
-                </button>
-
-              </div>
-
-            </div>
-
-          </div>
-
-
-          <!-- IMAGE PROCESSING INFORMATION -->
-
-          <div class="pepa-note">
-
-            <span class="pepa-note-icon" aria-hidden="true">
-              ℹ
-            </span>
-
-            <p>
-              <strong>Image processing:</strong>
-              Image upload is optional. When an image is supplied,
-              it is processed by the CNN branch alongside the
-              symptom-text branch. When no image is supplied,
-              the current backend uses its configured zero-image
-              fallback. This is not equivalent to a separately
-              trained NLP-only model.
+            <p class="section-description">
+                Select the image category that matches your upload,
+                then submit an image for classification.
             </p>
 
-          </div>
-
-        </section>
-
-
-        <!-- =================================================
-             SUBMIT
-        ================================================== -->
-
-        <button
-          type="submit"
-          class="submit-btn"
-          id="submitBtn"
-          {% if model_ready is defined and not model_ready %}disabled{% endif %}
-        >
-
-          <span>Run Model Analysis</span>
-
-          <span class="btn-arrow" aria-hidden="true">
-            →
-          </span>
-
-        </button>
-
-
-        <p class="form-footnote">
-          Experimental research demonstration only.
-          This system does not provide a medical diagnosis,
-          treatment recommendation or emergency assessment.
-        </p>
-
-      </form>
-
-
-      <!-- =================================================
-           LOADING OVERLAY
-      ================================================== -->
-
-      <div
-        class="loading-overlay"
-        id="loadingOverlay"
-        aria-live="polite"
-        aria-label="Model processing"
-        aria-hidden="true"
-      >
-
-        <div class="loading-card">
-
-          <div class="loading-ring"></div>
-
-          <div class="loading-title">
-            Processing model input...
-          </div>
-
-          <div
-            class="loading-pipeline"
-            id="loadingPipeline"
-          >
-
-            <div class="lpipe-step active" id="ls1">
-              ① TF-IDF encoding
-            </div>
-
-            <div class="lpipe-step" id="ls2">
-              ② NLP feature extraction
-            </div>
-
-            <div class="lpipe-step" id="ls3">
-              ③ CNN image processing
-            </div>
-
-            <div class="lpipe-step" id="ls4">
-              ④ PEPA attention fusion
-            </div>
-
-            <div class="lpipe-step" id="ls5">
-              ⑤ Classification and Top-3 outputs
-            </div>
-
-          </div>
-
-          <p class="metrics-note">
-            Processing stages are illustrative and do not
-            represent a real-time clinical assessment.
-          </p>
-
         </div>
 
-      </div>
+
+        <!-- MODEL STATUS -->
+        {% if model_ready is defined and model_ready %}
+
+            <div class="model-status model-status-ready" role="status">
+                <span class="orbital-indicator"></span>
+                All three model artifacts loaded
+            </div>
+
+        {% else %}
+
+            <div class="alert-error" role="status">
+                <span aria-hidden="true">⚠</span>
+                One or more models are unavailable.
+                Check the model status before running an analysis.
+            </div>
+
+        {% endif %}
+
+
+        <!-- ERROR -->
+        {% if error %}
+            <div class="alert-error" role="alert">
+                <span aria-hidden="true">⚠</span>
+                {{ error }}
+            </div>
+        {% endif %}
+
+
+        {% if artifact_errors %}
+            <div class="alert-error" role="status">
+                <strong>Model loading information:</strong>
+                <p>
+                    One or more model resources could not be loaded.
+                    Review the server-side application logs.
+                </p>
+            </div>
+        {% endif %}
+
+
+        <!-- ANALYSIS FORM -->
+        <form
+            id="diagnoseForm"
+            action="{{ url_for('predict') }}"
+            method="POST"
+            enctype="multipart/form-data"
+            autocomplete="off"
+        >
+
+            <!-- STEP 01: TASK SELECTION -->
+            <section class="card">
+
+                <div class="card-header">
+
+                    <span class="step-num">01</span>
+
+                    <div>
+                        <div class="card-title">
+                            Select analysis category
+                        </div>
+
+                        <div class="card-hint">
+                            Choose the model corresponding to your image.
+                        </div>
+                    </div>
+
+                </div>
+
+
+                <label for="taskSelect" class="field-label">
+                    Classification task
+                </label>
+
+                <select
+                    id="taskSelect"
+                    name="task"
+                    class="symptom-textarea"
+                    required
+                >
+
+                    <option value="" selected disabled>
+                        Select an image category
+                    </option>
+
+                    <option value="respiratory"
+                        {% if model_status is defined and not model_status.get('respiratory', true) %}disabled{% endif %}>
+                        Respiratory — Chest X-ray
+                    </option>
+
+                    <option value="brain"
+                        {% if model_status is defined and not model_status.get('brain', true) %}disabled{% endif %}>
+                        Brain MRI — Tumor Classification
+                    </option>
+
+                    <option value="skin"
+                        {% if model_status is defined and not model_status.get('skin', true) %}disabled{% endif %}>
+                        Skin — Lesion Classification
+                    </option>
+
+                </select>
+
+
+                <div class="field-footer">
+                    Select the correct category before uploading.
+                    Different models are trained for different image types.
+                </div>
+
+
+                <div class="chips-label">
+                    AVAILABLE CLASSIFICATION TASKS
+                </div>
+
+                <div class="chips-row">
+
+                    <span class="chip">Respiratory</span>
+                    <span class="chip">Brain MRI</span>
+                    <span class="chip">Skin Lesions</span>
+
+                </div>
+
+            </section>
+
+
+            <!-- STEP 02: IMAGE UPLOAD -->
+            <section class="card">
+
+                <div class="card-header">
+
+                    <span class="step-num">02</span>
+
+                    <div>
+                        <div class="card-title">
+                            Medical image
+                            <span class="opt-tag">REQUIRED</span>
+                        </div>
+
+                        <div class="card-hint">
+                            Upload an image suitable for the selected task.
+                        </div>
+                    </div>
+
+                </div>
+
+
+                <label class="field-label" for="imageInput">
+                    Choose image file
+                </label>
+
+
+                <div class="drop-zone" id="dropZone">
+
+                    <input
+                        type="file"
+                        id="imageInput"
+                        name="medical_image"
+                        accept=".jpg,.jpeg,.png,.bmp,.webp"
+                        class="file-input-hidden"
+                        required
+                        aria-label="Choose a medical image"
+                    >
+
+
+                    <!-- EMPTY STATE -->
+                    <div id="dropIdle" class="drop-idle">
+
+                        <div class="drop-icon" aria-hidden="true">
+                            🩻
+                        </div>
+
+                        <div class="drop-text">
+                            Upload a medical image
+                        </div>
+
+                        <div class="drop-sub">
+                            Drag and drop or
+
+                            <label class="drop-browse"
+                                   id="dropBrowse"
+                                   for="imageInput">
+                                browse files
+                            </label>
+                        </div>
+
+                        <div class="drop-formats">
+                            JPG · JPEG · PNG · BMP · WEBP
+                            <span aria-hidden="true">|</span>
+                            MAX 16 MB
+                        </div>
+
+                    </div>
+
+
+                    <!-- PREVIEW -->
+                    <div
+                        id="dropPreview"
+                        class="drop-preview"
+                        style="display:none;"
+                    >
+
+                        <img
+                            id="previewImg"
+                            src=""
+                            alt="Preview of selected medical image"
+                            class="preview-image"
+                        >
+
+                        <div class="preview-meta">
+
+                            <span
+                                id="previewName"
+                                class="preview-filename"
+                            ></span>
+
+                            <button
+                                type="button"
+                                class="remove-img-btn"
+                                id="removeBtn"
+                            >
+                                ✕ Remove
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="pepa-note">
+
+                    <span class="pepa-note-icon" aria-hidden="true">
+                        ℹ
+                    </span>
+
+                    <p>
+                        <strong>Image processing:</strong>
+                        Images are resized and normalized before
+                        being passed to the selected classification
+                        model. The application uses a separate
+                        model for each supported category.
+                    </p>
+
+                </div>
+
+            </section>
+
+
+            <!-- SUBMIT -->
+            <button
+                type="submit"
+                class="submit-btn"
+                id="submitBtn"
+                {% if model_ready is defined and not model_ready %}disabled{% endif %}
+            >
+
+                <span>Run Image Analysis</span>
+
+                <span class="btn-arrow" aria-hidden="true">
+                    →
+                </span>
+
+            </button>
+
+
+            <p class="form-footnote">
+                Experimental research demonstration only.
+                This system does not provide a medical diagnosis,
+                treatment recommendation or emergency assessment.
+            </p>
+
+        </form>
+
+
+        <!-- LOADING OVERLAY -->
+        <div
+            class="loading-overlay"
+            id="loadingOverlay"
+            aria-live="polite"
+            aria-label="Image processing"
+            aria-hidden="true"
+        >
+
+            <div class="loading-card">
+
+                <div class="loading-ring"></div>
+
+                <div class="loading-title">
+                    Processing image...
+                </div>
+
+                <div class="loading-pipeline" id="loadingPipeline">
+
+                    <div class="lpipe-step active" id="ls1">
+                        ① Image validation
+                    </div>
+
+                    <div class="lpipe-step" id="ls2">
+                        ② Image preprocessing
+                    </div>
+
+                    <div class="lpipe-step" id="ls3">
+                        ③ Feature extraction
+                    </div>
+
+                    <div class="lpipe-step" id="ls4">
+                        ④ Task-specific classification
+                    </div>
+
+                    <div class="lpipe-step" id="ls5">
+                        ⑤ Ranked model outputs
+                    </div>
+
+                </div>
+
+                <p class="metrics-note">
+                    Processing stages are illustrative.
+                </p>
+
+            </div>
+
+        </div>
 
     </div>
 
 
-    <!-- =====================================================
-         SIDEBAR
-    ====================================================== -->
-
+    <!-- SIDEBAR -->
     <aside class="sidebar">
 
 
-      <!-- MODEL ARCHITECTURE -->
+        <!-- MODEL ARCHITECTURE -->
+        <section class="sidebar-card">
 
-      <section class="sidebar-card">
+            <div class="sidebar-title">
+                Model architecture
+            </div>
 
-        <div class="sidebar-title">
-          Model architecture
-        </div>
-
-        <p class="sidebar-intro">
-          Overview of the experimental multimodal processing
-          architecture.
-        </p>
-
-
-        <div class="pipeline-viz">
+            <p class="sidebar-intro">
+                Shared image feature extraction followed by
+                task-specific classification.
+            </p>
 
 
-          <div class="pv-step">
+            <div class="pipeline-viz">
 
-            <div class="pv-dot pv-dot--nlp"></div>
+                <div class="pv-step">
 
-            <div class="pv-info">
+                    <div class="pv-dot pv-dot--cnn"></div>
 
-              <div class="pv-name">
-                NLP Encoder
-              </div>
+                    <div class="pv-info">
 
-              <div class="pv-desc">
-                TF-IDF (500) → Dense → 128-dimensional features
-              </div>
+                        <div class="pv-name">
+                            Image preprocessing
+                        </div>
+
+                        <div class="pv-desc">
+                            RGB · Resize 256 · Center crop 224
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="pv-step">
+
+                    <div class="pv-dot pv-dot--cnn"></div>
+
+                    <div class="pv-info">
+
+                        <div class="pv-name">
+                            Feature extractor
+                        </div>
+
+                        <div class="pv-desc">
+                            Frozen ImageNet MobileNetV3-Small
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="pv-step">
+
+                    <div class="pv-dot pv-dot--pepa"></div>
+
+                    <div class="pv-info">
+
+                        <div class="pv-name">
+                            Feature representation
+                        </div>
+
+                        <div class="pv-desc">
+                            576-dimensional image features
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="pv-step">
+
+                    <div class="pv-dot pv-dot--out"></div>
+
+                    <div class="pv-info">
+
+                        <div class="pv-name">
+                            Classification head
+                        </div>
+
+                        <div class="pv-desc">
+                            Task-specific MLP · Top-3 outputs
+                        </div>
+
+                    </div>
+
+                </div>
 
             </div>
 
-          </div>
+        </section>
 
 
-          <div class="pv-step">
+        <!-- AVAILABLE MODELS -->
+        <section class="sidebar-card">
 
-            <div class="pv-dot pv-dot--cnn"></div>
+            <div class="sidebar-title">
+                Available models
+            </div>
 
-            <div class="pv-info">
+            <div class="research-item">
 
-              <div class="pv-name">
-                CNN Encoder
-              </div>
+                <span class="research-label">
+                    MODEL 01
+                </span>
 
-              <div class="pv-desc">
-                EfficientNet-B0 → 128-dimensional features
-              </div>
+                <span class="research-value">
+                    Respiratory · 4 classes
+                </span>
+
+                {% if model_status is defined and model_status.get('respiratory') %}
+                    <span class="model-status model-status-ready">Ready</span>
+                {% else %}
+                    <span class="metrics-note">Unavailable</span>
+                {% endif %}
 
             </div>
 
-          </div>
 
+            <div class="research-item">
 
-          <div class="pv-step">
+                <span class="research-label">
+                    MODEL 02
+                </span>
 
-            <div class="pv-dot pv-dot--pepa"></div>
+                <span class="research-value">
+                    Brain MRI · 4 classes
+                </span>
 
-            <div class="pv-info">
-
-              <div class="pv-name">
-                PEPA Fusion Gate
-              </div>
-
-              <div class="pv-desc">
-                Learned attention-based feature fusion
-              </div>
-
-            </div>
-
-          </div>
-
-
-          <div class="pv-step">
-
-            <div class="pv-dot pv-dot--out"></div>
-
-            <div class="pv-info">
-
-              <div class="pv-name">
-                Classification Layer
-              </div>
-
-              <div class="pv-desc">
-                297 disease classes → Top-3 model outputs
-              </div>
+                {% if model_status is defined and model_status.get('brain') %}
+                    <span class="model-status model-status-ready">Ready</span>
+                {% else %}
+                    <span class="metrics-note">Unavailable</span>
+                {% endif %}
 
             </div>
 
-          </div>
 
-        </div>
+            <div class="research-item">
 
-      </section>
+                <span class="research-label">
+                    MODEL 03
+                </span>
 
+                <span class="research-value">
+                    Skin lesions · 7 classes
+                </span>
 
-      <!-- RESEARCH INFORMATION -->
+                {% if model_status is defined and model_status.get('skin') %}
+                    <span class="model-status model-status-ready">Ready</span>
+                {% else %}
+                    <span class="metrics-note">Unavailable</span>
+                {% endif %}
 
-      <section class="sidebar-card">
+            </div>
 
-        <div class="sidebar-title">
-          Research overview
-        </div>
-
-        <div class="research-item">
-
-          <span class="research-label">
-            INPUT MODALITIES
-          </span>
-
-          <span class="research-value">
-            Symptom text + optional image
-          </span>
-
-        </div>
-
-        <div class="research-item">
-
-          <span class="research-label">
-            FUSION MECHANISM
-          </span>
-
-          <span class="research-value">
-            PEPA Attention
-          </span>
-
-        </div>
-
-        <div class="research-item">
-
-          <span class="research-label">
-            IMAGE BACKBONE
-          </span>
-
-          <span class="research-value">
-            EfficientNet-B0
-          </span>
-
-        </div>
-
-        <div class="research-item">
-
-          <span class="research-label">
-            TEXT REPRESENTATION
-          </span>
-
-          <span class="research-value">
-            TF-IDF
-          </span>
-
-        </div>
-
-        <div class="research-item">
-
-          <span class="research-label">
-            OUTPUT
-          </span>
-
-          <span class="research-value">
-            Top-3 Model Predictions
-          </span>
-
-        </div>
-
-      </section>
+        </section>
 
 
-      <!-- MEDICAL DISCLAIMER -->
+        <!-- DISCLAIMER -->
+        <section class="sidebar-card disclaimer-card">
 
-      <section class="sidebar-card disclaimer-card">
+            <div class="sidebar-title">
+                ⚕ Medical disclaimer
+            </div>
 
-        <div class="sidebar-title">
-          ⚕ Medical disclaimer
-        </div>
+            <p class="disclaimer-text">
+                Medical Diagnose is an experimental educational
+                and research demonstration. Its outputs are not
+                clinically validated diagnoses.
 
-        <p class="disclaimer-text">
-          Medical Diagnose is an educational and research
-          demonstration. Its outputs are experimental model
-          predictions and are not clinically validated diagnoses.
-          Model scores are not calibrated individual probabilities.
-          Do not use this application for self-diagnosis,
-          treatment decisions or emergency assessment.
-          Consult a qualified healthcare professional for
-          medical concerns.
-        </p>
+                Model scores are not calibrated individual
+                probabilities.
 
-      </section>
+                Do not use this application for self-diagnosis,
+                treatment decisions or emergency assessment.
+                Consult a qualified healthcare professional
+                for medical concerns.
+            </p>
+
+        </section>
 
 
-      <!-- PROJECT DETAILS -->
+        <!-- PROJECT DETAILS -->
+        <section class="sidebar-card team-card">
 
-      <section class="sidebar-card team-card">
+            <div class="sidebar-title">
+                Research project
+            </div>
 
-        <div class="sidebar-title">
-          Research project
-        </div>
+            <div class="team-member">
+                Palak Gautam
+            </div>
 
-        <div class="team-member">
-          Palak Gautam
-        </div>
+            <div class="guide">
+                Guide: Dr. Madhuri Sharma
+            </div>
 
-        <div class="guide">
-          Guide: Dr. Madhuri Sharma
-        </div>
+            <div class="institution">
+                SRM IST Delhi-NCR Campus
+            </div>
 
-        <div class="institution">
-          SRM IST Delhi-NCR Campus
-        </div>
-
-      </section>
-
+        </section>
 
     </aside>
 
-  </main>
+</main>
 
 
-  <!-- =====================================================
-       FOOTER
-  ====================================================== -->
+<footer class="site-footer">
 
-  <footer class="site-footer">
     <p>
-      Medical Diagnose · Experimental Multimodal AI Research
+        Medical Diagnose · Experimental Image Classification
     </p>
-    <p>
-      Not intended for clinical use.
-    </p>
-  </footer>
 
+    <p>
+        Educational demonstration · Not intended for clinical use
+    </p>
+
+</footer>
 
 </body>
 </html>
